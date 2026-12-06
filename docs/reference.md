@@ -429,8 +429,8 @@ before writing. Use `--yes` for non-interactive scripts.
 | `github-token` | _(empty)_ | GitHub personal-access token (needs the `gist` scope). Setting it turns on [Gist conversation mirroring](#gist-conversation-mirroring); leaving it empty keeps the feature off. Masked in `ilan config show` (only the last five characters are displayed, preceded by `**`) |
 | `push-contact` | `mailto:ilan@example.com` | Server-side: the VAPID contact sent with every web-app push notification. Apple rejects the token for a URL or a host without a dot, so a value that is not a `mailto:` falls back to the default |
 | `dashboard-interval` | `1` | Client-side: seconds between automatic refreshes in `ilan dashboard` |
-| `line-number` | `false` | Client-side: when `true`, `ilan tail` prefixes each assistant line with a yellow `[N]` marker and `ilan reply` / `ilan task branch` expand `@N` into the Nth line as a Markdown blockquote on a line of its own |
-| `markdown` | `false` | Client-side: render assistant output as Markdown in `ilan tail`, `ilan reply`, and their task-command equivalents; `-m`/`--md` and `--no-md` override it for one invocation |
+| `line-number` | `true` | Client-side: when `true`, `ilan tail` prefixes each assistant line with a yellow `[N]` marker and `ilan reply` / `ilan task branch` expand `@N` into the Nth line as a Markdown blockquote on a line of its own |
+| `markdown` | `true` | Client-side: render assistant output as Markdown in `ilan tail`, `ilan reply`, and their task-command equivalents; `-m`/`--md` and `--no-md` override it for one invocation |
 | `one-line-summary` | `true` | Client-side: render the `gpt-6-luna`-generated one-line summary in the Status column of `ilan ls` and `ilan dashboard` (`ilan ls -a` never shows it, to keep the longer all-tasks listing compact). The summary is produced by the server: via OpenAI's API when `api-key-codex` is set, otherwise via the server's local `codex` CLI (`codex login` session). This flag only controls whether the client shows it. If on while the server has no `api-key-codex` set, the client prints a note about the CLI fallback. |
 
 ### Exact model ids
@@ -543,7 +543,8 @@ ilan config set time-zone pacific   # → US/Pacific
 
 ### Line-number mode
 
-Turn it on with:
+Line numbers are enabled by default on first install. To re-enable them after
+turning them off:
 
 ```bash
 ilan config set line-number true

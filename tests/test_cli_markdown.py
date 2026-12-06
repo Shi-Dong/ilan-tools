@@ -67,15 +67,16 @@ class TestTailMarkdown:
             ],
         }
 
-    def test_off_by_default_prints_raw_pipes(
+    def test_off_config_prints_raw_pipes(
         self, runner: CliRunner, tmp_config: Path
     ) -> None:
+        cfg.save({**cfg.DEFAULTS, "markdown": False})
         client = _make_client()
         client.get_logs.return_value = self._logs()
         with patch("ilan.cli._client", return_value=client):
             result = runner.invoke(main, ["tail", "my-task", "-n", "1"])
         assert result.exit_code == 0
-        # Default: no rendering — the literal pipe-separator row survives.
+        # Explicitly disabled: no rendering — the literal pipe-separator row survives.
         assert "|---|---|" in result.output
 
     def test_flag_renders_table(self, runner: CliRunner, tmp_config: Path) -> None:
@@ -127,7 +128,7 @@ class TestTailMarkdown:
         assert result.exit_code == 0
         assert "raw |---| pipes" in result.output
 
-    def test_md_with_line_numbers_prefixes_each_visual_line(
+    def test_defaults_render_markdown_and_number_each_visual_line(
         self, runner: CliRunner, tmp_config: Path
     ) -> None:
         """Each rendered visual line of the Markdown output gets a ``[N]`` prefix.
@@ -135,7 +136,6 @@ class TestTailMarkdown:
         For a pipe-table the rendered output collapses to one visual row per
         source row, so the prefix counter ranges from ``[1]`` through ``[4]``.
         """
-        _enable_line_number_and_markdown(tmp_config)
         client = _make_client()
         client.get_logs.return_value = self._logs()  # the 4-row pipe table
         with patch("ilan.cli._client", return_value=client):
