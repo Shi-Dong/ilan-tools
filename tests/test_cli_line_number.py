@@ -30,7 +30,7 @@ def _make_client() -> MagicMock:
 def _enable_line_number(tmp_config: Path) -> None:
     tmp_config.parent.mkdir(parents=True, exist_ok=True)
     with open(tmp_config, "w") as f:
-        json.dump({"line-number": True}, f)
+        json.dump({"line-number": True, "markdown": False}, f)
 
 
 # ── tail rendering ───────────────────────────────────────────────────
@@ -49,7 +49,8 @@ class TestTailLineNumbers:
             ],
         }
 
-    def test_off_by_default_no_numbers(self, runner: CliRunner, tmp_config: Path) -> None:
+    def test_off_config_no_numbers(self, runner: CliRunner, tmp_config: Path) -> None:
+        cfg.save({**cfg.DEFAULTS, "line-number": False})
         client = _make_client()
         client.get_logs.return_value = self._logs()
         with patch("ilan.cli._client", return_value=client):
@@ -177,6 +178,7 @@ class TestExpandAtRefs:
 
 class TestReplyExpansion:
     def test_off_no_expansion(self, runner: CliRunner, tmp_config: Path) -> None:
+        cfg.save({**cfg.DEFAULTS, "line-number": False})
         cfg.save_last_tail("my-task", ["cached-line"])
         client = _make_client()
         client.reply.return_value = {"message": "ok"}
@@ -222,6 +224,7 @@ class TestBranchExpansion:
         return {"name": "child", "parent_name": "parent"}
 
     def test_off_no_expansion(self, runner: CliRunner, tmp_config: Path) -> None:
+        cfg.save({**cfg.DEFAULTS, "line-number": False})
         cfg.save_last_tail("parent", ["cached-line"])
         client = _make_client()
         client.branch_task.return_value = self._branch_resp()
@@ -359,6 +362,7 @@ class TestClientSideConfigSet:
     def test_declining_client_side_prompt_does_not_write(
         self, runner: CliRunner, tmp_config: Path,
     ) -> None:
+        cfg.save({**cfg.DEFAULTS, "line-number": False})
         client = _make_client()
         with patch("ilan.cli._client", return_value=client):
             result = runner.invoke(
@@ -536,6 +540,7 @@ class TestTailFlagOverride:
     def test_tail_flag_enables_when_config_off(
         self, runner: CliRunner, tmp_config: Path
     ) -> None:
+        cfg.save({**cfg.DEFAULTS, "line-number": False, "markdown": False})
         client = _make_client()
         client.get_logs.return_value = self._logs()
         with patch("ilan.cli._client", return_value=client):

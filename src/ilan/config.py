@@ -20,8 +20,8 @@ DEFAULTS: dict[str, str | int | bool] = {
     # (the VAPID subject). Apple accepts only a mailto: with a dotted host.
     "push-contact": "mailto:ilan@example.com",
     "dashboard-interval": 1,
-    "line-number": False,
-    "markdown": False,
+    "line-number": True,
+    "markdown": True,
     "one-line-summary": True,
 }
 

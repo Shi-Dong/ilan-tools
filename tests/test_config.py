@@ -65,11 +65,11 @@ class TestDefaults:
         } == cfg.CLIENT_SIDE_KEYS
         assert cfg.CLIENT_SIDE_KEYS <= cfg.VALID_KEYS
 
-    def test_line_number_default_false(self) -> None:
-        assert cfg.DEFAULTS["line-number"] is False
+    def test_line_number_default_true(self) -> None:
+        assert cfg.DEFAULTS["line-number"] is True
 
-    def test_markdown_default_false(self) -> None:
-        assert cfg.DEFAULTS["markdown"] is False
+    def test_markdown_default_true(self) -> None:
+        assert cfg.DEFAULTS["markdown"] is True
 
     def test_one_line_summary_default_true(self) -> None:
         assert cfg.DEFAULTS["one-line-summary"] is True
@@ -151,6 +151,11 @@ class TestLoad:
         assert conf["dashboard-interval"] == 1
         assert conf["model-claude"] == "claude-opus-5-5"
         assert conf["model-codex"] == "gpt-6.2-sol"
+        assert conf["line-number"] is True
+        assert conf["markdown"] is True
+        saved = json.loads(tmp_config.read_text())
+        assert saved["line-number"] is True
+        assert saved["markdown"] is True
 
     def test_load_merges_with_defaults(self, tmp_config: Path) -> None:
         tmp_config.parent.mkdir(parents=True, exist_ok=True)
@@ -161,14 +166,21 @@ class TestLoad:
         # Other defaults still present
         assert conf["dashboard-interval"] == 1
         assert conf["workdir"] == "~/.ilan"
+        assert conf["line-number"] is True
+        assert conf["markdown"] is True
 
     def test_load_preserves_user_overrides(self, tmp_config: Path) -> None:
         tmp_config.parent.mkdir(parents=True, exist_ok=True)
         with open(tmp_config, "w") as f:
-            json.dump({"dashboard-interval": 10, "editor": "vim"}, f)
+            json.dump({
+                "dashboard-interval": 10, "editor": "vim",
+                "line-number": False, "markdown": False,
+            }, f)
         conf = cfg.load()
         assert conf["dashboard-interval"] == 10
         assert conf["editor"] == "vim"
+        assert conf["line-number"] is False
+        assert conf["markdown"] is False
 
     def test_load_drops_unknown_keys(self, tmp_config: Path) -> None:
         """Keys removed from DEFAULTS in a newer version must not leak out
