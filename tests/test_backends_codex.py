@@ -67,8 +67,8 @@ class TestBuildCommand:
     ) -> None:
         """A maxed codex task resolves to Astra, codex's own max model, which
         reaches the CLI like any other override."""
-        cmd, _ = backend.build_command("gpt-6-astra", effort="max", resume=False, session_id=None)
-        assert cmd[cmd.index("--model") + 1] == "gpt-6-astra"
+        cmd, _ = backend.build_command("gpt-6.3-astra", effort="max", resume=False, session_id=None)
+        assert cmd[cmd.index("--model") + 1] == "gpt-6.3-astra"
 
     def test_uses_configured_model_codex(
         self, backend: CodexBackend, tmp_config: Path

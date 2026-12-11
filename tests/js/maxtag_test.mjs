@@ -22,7 +22,7 @@ const TASKS = [
   // The other backend's max model, tagged with its own name: which model a
   // task is burning is the whole reason the tag is there.
   { name: 'maxed-codex', alias: 'ab', status: 'WORKING', engine: 'codex', max_tag: 'ASTRA',
-    maxed: true, model: 'gpt-6-astra',
+    maxed: true, model: 'gpt-6.3-astra',
     created_at: '2026-01-02T00:00:00+00:00', status_changed_at: '2026-01-02T00:00:00+00:00' },
   { name: 'plain-task', alias: 'ac', status: 'AGENT_FINISHED', engine: 'claude', max_tag: null,
     created_at: '2026-01-03T00:00:00+00:00', status_changed_at: '2026-01-03T00:00:00+00:00' },
