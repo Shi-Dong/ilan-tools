@@ -624,7 +624,7 @@ next reply, with nothing to re-max.
 | Backend | Current max model | Tag |
 | --- | --- | --- |
 | `claude` | Anthropic's Fable (`claude-fable-5-2`) | `FABLE` |
-| `codex` | OpenAI's GPT-6 Astra (`gpt-6-astra`) | `ASTRA` |
+| `codex` | OpenAI's GPT-6.3 Astra (`gpt-6.3-astra`) | `ASTRA` |
 
 While a task is maxed, its alias is printed in capitals inside square brackets
 in `ilan ls` and `ilan dashboard` — `[GK]` where an ordinary task shows `(gk)`
@@ -779,7 +779,7 @@ ilan task switch-backend fix-bug   # flip an existing task's backend
   (`ilan log`) and its Gist mirror.
 
 Codex tasks run on the `model-codex` config default (`gpt-6.2-sol`, GPT-6.2 Sol, out of the box) unless the task is
-maxed, which runs it on Codex's max model, currently `gpt-6-astra` — see [Max models](#max-models-ilan-max--ilan-unmax).
+maxed, which runs it on Codex's max model, currently `gpt-6.3-astra` — see [Max models](#max-models-ilan-max--ilan-unmax).
 
 Codex authenticates with the configured `api-key-codex`, passed as
 `OPENAI_API_KEY`, only when `api-key-mode` is `true` and the key is non-empty.

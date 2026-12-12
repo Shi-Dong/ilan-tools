@@ -1616,13 +1616,13 @@ class TestReplyMaxFlags:
     ) -> None:
         """A codex task maxes to its own model, not Claude's: the reply used to
         come back with a warning and the model untouched."""
-        client = self._client_for_reply(engine="codex", maxed_to="gpt-6-astra")
+        client = self._client_for_reply(engine="codex", maxed_to="gpt-6.3-astra")
         with patch("ilan.cli._client", return_value=client):
             result = runner.invoke(main, ["reply", "my-task", "go on", "--max"])
         assert result.exit_code == 0
         out = _strip_ansi(result.output)
         assert "ASTRA" in out
-        assert "gpt-6-astra" in out
+        assert "gpt-6.3-astra" in out
         assert "FABLE" not in out
         assert "Reply sent to my-task." in out
         client.max_task.assert_called_once_with("my-task")
@@ -1633,7 +1633,7 @@ class TestReplyMaxFlags:
     ) -> None:
         """Already-maxed is per backend: a codex task on Astra needs no switch,
         even though it is not on the id --max means for claude."""
-        client = self._client_for_reply(model="gpt-6-astra", engine="codex")
+        client = self._client_for_reply(model="gpt-6.3-astra", engine="codex")
         with patch("ilan.cli._client", return_value=client):
             result = runner.invoke(main, ["reply", "my-task", "go on", "--max"])
         assert result.exit_code == 0
@@ -1646,7 +1646,7 @@ class TestReplyMaxFlags:
         """A task maxed on claude and then switched to codex keeps the Fable
         pin, which codex will not run: --max moves it onto Astra."""
         client = self._client_for_reply(
-            model="claude-fable-5-2", engine="codex", maxed_to="gpt-6-astra",
+            model="claude-fable-5-2", engine="codex", maxed_to="gpt-6.3-astra",
         )
         with patch("ilan.cli._client", return_value=client):
             result = runner.invoke(main, ["reply", "my-task", "go on", "--max"])
@@ -1804,7 +1804,7 @@ class TestMaxedAliasMark:
 
     def test_an_astra_task_on_codex_gets_the_same_mark(self) -> None:
         """Both backends' max models get the same mark."""
-        row = self._row(maxed=True, model="gpt-6-astra", max_tag="ASTRA", engine="codex")
+        row = self._row(maxed=True, model="gpt-6.3-astra", max_tag="ASTRA", engine="codex")
         assert _is_maxed(row)
         assert _format_alias(row) == "[GK]"
 
@@ -1925,7 +1925,7 @@ class TestMaxedAliasMark:
              "maxed": True, "model": "claude-fable-5-2", "max_tag": "FABLE",
              "engine": "claude", **stamps},
             {"name": "astra-task", "alias": "as", "status": "WORKING", "needs_review": False,
-             "maxed": True, "model": "gpt-6-astra", "max_tag": "ASTRA",
+             "maxed": True, "model": "gpt-6.3-astra", "max_tag": "ASTRA",
              "engine": "codex", **stamps},
             {"name": "plain-task", "alias": "pp", "status": "WORKING", "needs_review": False,
              "maxed": False, "model": None, "max_tag": None, "engine": "claude", **stamps},
@@ -2087,7 +2087,7 @@ class TestAddAgent:
         """The pairing used to be rejected as contradictory; codex has its own
         max model now, and the tag reported names it."""
         client = _make_client()
-        client.add_task.return_value = {"ok": True, "model": "gpt-6-astra"}
+        client.add_task.return_value = {"ok": True, "model": "gpt-6.3-astra"}
         with patch("ilan.cli._client", return_value=client), \
              patch("ilan.cli.shutil.which", return_value="/usr/bin/tmux"):
             result = runner.invoke(
@@ -2099,7 +2099,7 @@ class TestAddAgent:
         )
         out = _strip_ansi(result.output)
         assert "added on ASTRA" in out
-        assert "gpt-6-astra" in out
+        assert "gpt-6.3-astra" in out
 
     def test_max_reports_plainly_when_the_server_names_no_model(
         self, runner: CliRunner, tmp_config
