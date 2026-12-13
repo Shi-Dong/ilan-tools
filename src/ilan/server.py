@@ -418,9 +418,8 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
         def _get_task_by_ref_or_404(self, ref: str) -> Task | None:
             """Like ``_get_task_or_404`` but also accepts a task number.
 
-            Only ``undone`` / ``undiscard`` use this: the number is the handle
-            for a closed task, and every other command keeps rejecting it so a
-            number never stands in for a live task's name.
+            Used by ``undone``, ``undiscard`` and ``reply``. Each caller
+            still enforces its own allowed task statuses.
             """
             task = self._ilan.store.get_task_by_name_alias_or_number(ref)
             if task is None:
@@ -435,7 +434,7 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
             ) is not None:
                 return (
                     f"Task number {number} is {numbered.name}; numbers only work "
-                    f"with undone/undiscard. Use the task name."
+                    f"with undone/undiscard or reply. Use the task name."
                 )
             return f"Task {name} not found"
 
@@ -946,7 +945,7 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                 )
                 return
             with self._ilan.lock:
-                task = self._get_task_or_404(name)
+                task = self._get_task_by_ref_or_404(name)
                 if task is None:
                     return
                 if task.status.is_terminal:

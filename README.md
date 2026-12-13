@@ -76,7 +76,7 @@ Listings are in activation order — when a task was created, or last revived wi
 
 - **Names** are at least three characters of letters, digits, `-`, and `_`.
 - **Aliases** such as `as` or `sd` are handed to every active task and accepted wherever a name is (`ilan tail sd`). Pick your own with `ilan alias fix-bug fg`.
-- **Numbers** are minted when a task is closed and never reused while it exists. They are the handle for `ilan undone 1` and `ilan undiscard 2`.
+- **Numbers** are minted when a task is closed and never reused while it exists. They are the handle for `ilan undone 1` and `ilan undiscard 2`, and also work for `ilan reply 1` after reopening the task. Replies to DONE or DISCARDED tasks still fail.
 - **Burnable tasks** are the ones named `xxx-…`: `done` and `discard` delete them outright. Rename a task into or out of the prefix to change your mind.
 
 The fine print on [aliases](docs/reference.md#task-aliases), [numbers](docs/reference.md#task-numbers), and [burnable tasks](docs/reference.md#burnable-tasks-xxx-) is in the reference.

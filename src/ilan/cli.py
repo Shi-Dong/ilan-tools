@@ -58,6 +58,7 @@ from ilan.models import (
     format_cost_usd,
     is_burnable_name,
     max_model_for,
+    parse_task_number,
     tag_for_max_model,
 )
 from ilan.server_state import read_server_info
@@ -2125,6 +2126,19 @@ def _do_reply_command(
     level: str | None = None, go: bool = False,
 ) -> None:
     """Shared body of ``ilan task reply``, ``ilan reply`` and ``ilan re``."""
+    number = parse_task_number(name)
+    if number is not None:
+        resp = _client().list_tasks(show_all=True)
+        if _check_error(resp):
+            raise SystemExit(1)
+        task = next((t for t in resp["tasks"] if t.get("number") == number), None)
+        if task is None:
+            console.print(f"[red]Task {name} not found[/red]")
+            raise SystemExit(1)
+        if task["status"] in {"DONE", "DISCARDED"}:
+            console.print(f"[red]Task is {task['status']}. Cannot reply.[/red]")
+            raise SystemExit(1)
+        name = task["name"]
     if go:
         if message is not None:
             console.print("[red]-g/--go takes no message or argument.[/red]")
@@ -2231,7 +2245,7 @@ Send a message to a task's agent, or read its latest reply.
 With MESSAGE, the agent receives it at once: an idle task is restarted with
 it, and a WORKING one is interrupted and resumed with it. Without MESSAGE,
 nothing is sent and the task's tail is shown instead. NAME may be a task's
-alias.
+alias or number. Replies to DONE or DISCARDED tasks are refused.
 
 Reading the tail: -n picks how many replies to show. -m (or --md) renders
 the agent's messages as Markdown and --no-md prints them as plain text, each
