@@ -787,13 +787,24 @@ class TestTaskNumbers:
         resp = _post(ilan_server, "/tasks/99/undone")
         assert "error" in resp
 
-    def test_reply_rejects_number(self, ilan_server: IlanServer) -> None:
+    def test_reply_accepts_number_after_reopening(self, ilan_server: IlanServer) -> None:
         _post(ilan_server, "/tasks", {"name": "no-num-reply", "prompt": "P"})
         _post(ilan_server, "/tasks/no-num-reply/done")
         _post(ilan_server, "/tasks/no-num-reply/undone")
         resp = _post(ilan_server, "/tasks/1/reply", {"message": "hello"})
-        assert "error" in resp
-        assert "undone/undiscard" in resp["error"]
+        assert resp["ok"] is True
+        assert _get(ilan_server, "/tasks/no-num-reply")["task"]["status"] == "WORKING"
+
+    @pytest.mark.parametrize("close", ["done", "discard"])
+    def test_reply_by_number_rejects_closed_task(
+        self, ilan_server: IlanServer, close: str,
+    ) -> None:
+        _post(ilan_server, "/tasks", {"name": "closed-reply", "prompt": "P"})
+        _post(ilan_server, f"/tasks/closed-reply/{close}")
+        before = _get(ilan_server, "/tasks/closed-reply")["task"]
+        resp = _post(ilan_server, "/tasks/1/reply", {"message": "hello", "level": "max"})
+        assert resp["error"] == f"Task is {before['status']}. Cannot reply."
+        assert _get(ilan_server, "/tasks/closed-reply")["task"] == before
 
     def test_done_rejects_number(self, ilan_server: IlanServer) -> None:
         _post(ilan_server, "/tasks", {"name": "no-num-done", "prompt": "P"})

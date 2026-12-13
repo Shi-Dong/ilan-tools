@@ -61,7 +61,7 @@ ilan undiscard 2    # instead of: ilan undiscard old-idea
 
 Numbers count up from 1 and are minted the first time a task reaches `DONE` or `DISCARDED`. A task then keeps its number for life, so one that is revived and closed again comes back under the same number, and no other task is given that number while the original still exists. Deleting a task with `ilan rm` gives up its number, which a later task may then be given.
 
-Only `undone` and `undiscard` accept a number; every other command wants a name or an alias, so `ilan reply 1` is refused rather than quietly resolving to `fix-bug`. Numbers are hidden while a task is active, since there is nothing to revive.
+`undone`, `undiscard`, and `reply` (including `re`) accept a number; other commands want a name or alias. Replying by number works after a task is reopened, but still fails while it is `DONE` or `DISCARDED`. Numbers are hidden while a task is active, since there is nothing to revive.
 
 ## Burnable tasks (`xxx-`)
 
