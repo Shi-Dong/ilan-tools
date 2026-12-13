@@ -610,12 +610,30 @@ class TestTasksCRUD:
     def test_list_tasks_keeps_a_pinned_terminal_task(
         self, ilan_server: IlanServer
     ) -> None:
-        """A pin overrides the default filter, so a pinned DONE task stays."""
+        """Explicitly pinning an already closed task overrides the filter."""
         _post(ilan_server, "/tasks", {"name": "pinned-done", "prompt": "P"})
-        _post(ilan_server, "/tasks/pinned-done/pin")
         _post(ilan_server, "/tasks/pinned-done/done")
+        _post(ilan_server, "/tasks/pinned-done/pin")
         names = [t["name"] for t in _get(ilan_server, "/tasks")["tasks"]]
         assert "pinned-done" in names
+
+    def test_done_unpins_task_and_hides_it_from_default_listing(
+        self, ilan_server: IlanServer
+    ) -> None:
+        _post(ilan_server, "/tasks", {"name": "unpin-done", "prompt": "P"})
+        _post(ilan_server, "/tasks/unpin-done/pin")
+        resp = _post(ilan_server, "/tasks/unpin-done/done")
+        assert resp["ok"] is True
+        task = _get(ilan_server, "/tasks/unpin-done")["task"]
+        assert task["status"] == "DONE"
+        assert task["pinned"] is False
+        assert ilan_server.store.get_task("unpin-done").pinned is False
+        assert "unpin-done" not in [
+            t["name"] for t in _get(ilan_server, "/tasks")["tasks"]
+        ]
+        assert "unpin-done" in [
+            t["name"] for t in _get(ilan_server, "/tasks?all=true")["tasks"]
+        ]
 
     def test_get_task(self, ilan_server: IlanServer) -> None:
         _post(ilan_server, "/tasks", {"name": "get-me", "prompt": "Hello"})

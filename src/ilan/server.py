@@ -804,6 +804,7 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                 if not burned:
                     if task.status.is_running:
                         self._ilan.runner.kill(task)
+                    task.pinned = False
                     task.set_status(TaskStatus.DONE)
                     task.alias = None
                     task.needs_review = False

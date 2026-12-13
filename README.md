@@ -149,7 +149,7 @@ the child inherits its parent's backend.
 
 | Command | What it does |
 |---|---|
-| `ilan done NAME…` / `ilan discard NAME…` | Close tasks. A burnable `xxx-` task is deleted instead. |
+| `ilan done NAME…` / `ilan discard NAME…` | Close tasks; `done` automatically unpins them first. A burnable `xxx-` task is deleted instead. |
 | `ilan undone N` / `ilan undiscard N` | Reopen a closed task by name, alias, or number. |
 | `ilan remove NAME…` | Delete tasks and all their data. Children survive and are re-parented. |
 | `ilan clean DURATION` | Delete tasks untouched for longer than `DURATION` (`5h`, `3d`). Tasks with children are kept. |
