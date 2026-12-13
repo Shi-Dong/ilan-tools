@@ -3451,7 +3451,7 @@ def _do_discard(names: tuple[str, ...]) -> None:
 @task_group.command("done")
 @click.argument("names", nargs=-1, required=True, shell_complete=_complete_task_names)
 def task_done(names: tuple[str, ...]) -> None:
-    """Mark one or more tasks as DONE.
+    """Unpin and mark one or more tasks as DONE.
 
     A burnable task (one whose name starts with ``xxx-``) is deleted outright
     instead, exactly as ``ilan task rm`` would.

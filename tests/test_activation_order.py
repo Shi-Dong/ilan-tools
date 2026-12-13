@@ -324,6 +324,7 @@ class TestPinsOutrankActivation:
         _seed(ilan_server, "plain", hour=2)
 
         _post(ilan_server, "/tasks/pin-old/done")
+        _post(ilan_server, "/tasks/pin-old/pin")
         _post(ilan_server, "/tasks/pin-old/undone")
 
         # Bottom of the pinned block, not the bottom of the table.
@@ -337,6 +338,7 @@ class TestPinsOutrankActivation:
         _seed(ilan_server, "late", hour=2)
 
         _post(ilan_server, "/tasks/revived/done")
+        _post(ilan_server, "/tasks/revived/pin")
         _post(ilan_server, "/tasks/revived/undone")
         assert _names(ilan_server) == ["revived", "early", "late"]
 
