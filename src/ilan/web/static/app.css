@@ -39,22 +39,24 @@
   --sleep-progress-track: #cbdce8;
 
   /* Task-name colour by backend, mirroring ENGINE_NAME_STYLE in models.py:
-   * orange for Claude, light blue for Codex, so the running backend is legible
-   * at a glance in the list the same way it is in `ilan ls`.
+   * orange for Claude, sky blue for Codex, deeper blue for Gemini, so the
+   * running backend is legible at a glance in the list the same way it is in
+   * `ilan ls`.
    *
-   * The terminal values (orange1 #ffaf00, light_sky_blue1 #afd7ff) assume a
-   * dark background and are unreadable on a white card — 1.84:1 and 1.50:1,
-   * against the 4.5:1 that body text needs. Light mode therefore uses
-   * hue-preserving darkenings, at 5.75:1 and 8.77:1.
+   * The terminal values (orange1 #ffaf00, light_sky_blue1 #afd7ff,
+   * cornflower_blue #5f87ff) assume a dark background and are unreadable on a
+   * white card against the 4.5:1 that body text needs. Light mode therefore
+   * uses darkened values that still clear 4.5:1 through the frosted glass
+   * (~5.75:1+ on white), while preserving the dark-mode lightness ordering so
+   * Codex is always noticeably lighter than Gemini regardless of scheme.
    *
-   * Codex keeps the original ~210deg hue rather than being pushed toward cyan:
-   * a cyan-leaning blue lands within a few degrees of --st-working, which sits
-   * directly under the task name in the list and made the two read as one
-   * thing. It is instead separated from --accent, which shares its hue, by
-   * being markedly darker. Dark mode below uses the terminal colours verbatim. */
+   * Codex keeps a ~207deg sky-blue hue (clear of --st-working's cyan at
+   * 189deg, which sits directly under the task name), while Gemini is a deep
+   * indigo-navy (~227deg, 12.1:1 on white). Dark mode below uses the terminal
+   * colours verbatim. */
   --engine-claude: #995500;
-  --engine-codex: #00479e;
-  --engine-gemini: #2f55c8;
+  --engine-codex: #1769aa;
+  --engine-gemini: #1b2f7a;
 
   /* Ink for the card's two quiet actions. These colour a glyph and a label on
    * the card itself, so each needs 4.5:1 against it — a stricter test than the
