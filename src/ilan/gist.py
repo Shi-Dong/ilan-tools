@@ -31,6 +31,7 @@ from zoneinfo import ZoneInfo
 
 from ilan import config as cfg
 from ilan.models import LogEntry, format_cost_usd
+from ilan.redact import redact_secrets
 from ilan.store import Store
 
 GITHUB_API_URL = "https://api.github.com"
@@ -192,7 +193,7 @@ def format_comment(entry: LogEntry) -> str:
     stamp = _format_entry_timestamp(entry.timestamp)
     if stamp:
         label = f"{label} ({stamp})"
-    body = _convert_math_delimiters(entry.content or "")
+    body = _convert_math_delimiters(redact_secrets(entry.content or ""))
     if len(body) > _MAX_COMMENT_CHARS:
         body = body[:_MAX_COMMENT_CHARS] + "\n\n…[truncated]"
     rendered = f"**{label}**\n\n{body}"
