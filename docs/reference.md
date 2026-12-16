@@ -428,7 +428,7 @@ before writing. Use `--yes` for non-interactive scripts.
 | `api-key-claude` | _(empty)_ | Anthropic API key passed as `ANTHROPIC_API_KEY` to spawned Claude agents only while `api-key-mode` is `true`. Masked in `ilan config show` (only the last five characters are displayed, preceded by `**`) |
 | `api-key-codex` | _(empty)_ | OpenAI API key passed as `OPENAI_API_KEY` to spawned Codex agents only while `api-key-mode` is `true`; a non-empty value is still used to call `gpt-6-luna` for the one-line status summary in `ilan ls` and `ilan dashboard`. When empty, the one-line summary falls back to the server's local `codex` CLI. Masked in `ilan config show` (only the last five characters are displayed, preceded by `**`) |
 | `github-token` | _(empty)_ | GitHub personal-access token (needs the `gist` scope). Setting it turns on [Gist conversation mirroring](#gist-conversation-mirroring); leaving it empty keeps the feature off. Masked in `ilan config show` (only the last five characters are displayed, preceded by `**`) |
-| `push-contact` | `mailto:ilan@example.com` | Server-side: the VAPID contact sent with every web-app push notification. Apple rejects the token for a URL or a host without a dot, so a value that is not a `mailto:` falls back to the default |
+| `push-contact-for-web-app` | `mailto:ilan@example.com` | Server-side: the VAPID contact sent with every web-app push notification. Apple rejects the token for a URL or a host without a dot, so a value that is not a `mailto:` falls back to the default |
 | `dashboard-interval` | `1` | Client-side: seconds between automatic refreshes in `ilan dashboard` |
 | `line-number` | `true` | Client-side: when `true`, `ilan tail` prefixes each assistant line with a yellow `[N]` marker and `ilan reply` / `ilan task branch` expand `@N` into the Nth line as a Markdown blockquote on a line of its own |
 | `markdown` | `true` | Client-side: render assistant output as Markdown in `ilan tail`, `ilan reply`, and their task-command equivalents; `-m`/`--md` and `--no-md` override it for one invocation |
@@ -740,7 +740,7 @@ its own, and a looping task that kept failing would otherwise ring the phone eve
 The signing key (`push/vapid.pem`, created on first use, never to be committed) and the
 device list (`push/subscriptions.json`) live in the workdir; a device whose subscription
 has expired (the push service answers 404 or 410) is dropped automatically. The contact
-address sent with each push is the `push-contact` setting. Because the workdir is shared, every subscribed
+address sent with each push is the `push-contact-for-web-app` setting. Because the workdir is shared, every subscribed
 phone hears about every task.
 
 ## Agent backends
