@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 
 import pytest
+from rich.color import Color, ColorType
 from rich.style import Style
 
 from ilan.models import (
@@ -14,6 +15,7 @@ from ilan.models import (
     API,
     ENGINE_CLAUDE,
     ENGINE_CODEX,
+    ENGINE_GEMINI,
     ASTRA_MODEL,
     ENGINE_NAME_STYLE,
     FABLE_MODEL,
@@ -585,6 +587,13 @@ class TestTask:
         assert set(ENGINE_NAME_STYLE) == set(VALID_ENGINES)
         assert ENGINE_NAME_STYLE[ENGINE_CLAUDE] == "orange1"
         assert ENGINE_NAME_STYLE[ENGINE_CODEX] == "light_sky_blue1"
+        assert ENGINE_NAME_STYLE[ENGINE_GEMINI] == "medium_purple1"
+        for engine, style in ENGINE_NAME_STYLE.items():
+            color = Color.parse(style)
+            assert color.type != ColorType.TRUECOLOR, (
+                f"{engine} style {style!r} uses 24-bit TrueColor, which "
+                "renders as white in 256-color terminals and tmux"
+            )
 
 
 # ── Max models (`ilan max`) ─────────────────────────────────────────────
