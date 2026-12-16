@@ -16,7 +16,7 @@ class TestDefaults:
             "workdir", "model-claude", "model-codex",
             "time-zone", "editor", "default-backend", "gemini-project",
             "api-key-mode", "api-key-claude", "api-key-codex",
-            "github-token", "push-contact",
+            "github-token", "push-contact-for-web-app",
             "dashboard-interval",
             "line-number", "markdown", "one-line-summary",
         }

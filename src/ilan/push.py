@@ -44,7 +44,7 @@ from ilan.models import Task, TaskStatus
 # BadJwtToken; the unit tests, which stub the sender, could never have shown
 # that — the smoke test against the real service did). So it is a ``mailto:``
 # with a dotted host, and a setting rather than a constant, because a real
-# address is what the claim is for: set ``push-contact`` to yours.
+# address is what the claim is for: set ``push-contact-for-web-app`` to yours.
 DEFAULT_PUSH_CONTACT = "mailto:ilan@example.com"
 
 
@@ -55,7 +55,7 @@ def push_contact() -> str:
     and no phone would ever hear — so anything that is not a ``mailto:`` falls
     back rather than being sent.
     """
-    value = str(cfg.load().get("push-contact", "")).strip()
+    value = str(cfg.load().get("push-contact-for-web-app", "")).strip()
     return value if value.startswith("mailto:") and "@" in value else DEFAULT_PUSH_CONTACT
 
 # How long a push service should hold a note for a phone that is offline.

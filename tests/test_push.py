@@ -493,7 +493,7 @@ class TestContact:
         assert "." in host, "Apple answers 403 BadJwtToken for a host without a dot"
 
     def test_a_configured_contact_is_what_is_signed(self, tmp_config: Path, notifier) -> None:
-        cfg_mod.save({**cfg_mod.DEFAULTS, "push-contact": "mailto:me@example.org"})
+        cfg_mod.save({**cfg_mod.DEFAULTS, "push-contact-for-web-app": "mailto:me@example.org"})
         assert push_contact() == "mailto:me@example.org"
         n, rec = notifier
         n.subscribe(SUB)
@@ -502,7 +502,7 @@ class TestContact:
 
     @pytest.mark.parametrize("bad", ["", "me@example.org", "https://example.org", "mailto:", "   "])
     def test_anything_but_a_mailto_falls_back(self, tmp_config: Path, bad: str) -> None:
-        cfg_mod.save({**cfg_mod.DEFAULTS, "push-contact": bad})
+        cfg_mod.save({**cfg_mod.DEFAULTS, "push-contact-for-web-app": bad})
         assert push_contact() == DEFAULT_PUSH_CONTACT
 
 
