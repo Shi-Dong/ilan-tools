@@ -2186,6 +2186,22 @@ class TestSwitchBackendCommand:
         assert "my-task" in out
         assert "claude" in out and "codex" in out
 
+    def test_backend_alias(self, runner: CliRunner, tmp_config) -> None:
+        client = _make_client()
+        client.switch_backend.return_value = {
+            "ok": True,
+            "name": "my-task",
+            "from_engine": "claude",
+            "engine": "codex",
+        }
+        with patch("ilan.cli._client", return_value=client):
+            result = runner.invoke(main, ["backend", "my-task", "codex"])
+        assert result.exit_code == 0
+        client.switch_backend.assert_called_once_with("my-task", "codex")
+        out = _strip_ansi(result.output)
+        assert "my-task" in out
+        assert "claude" in out and "codex" in out
+
 
 class TestRenameCommand:
     def _rename_client(self) -> MagicMock:

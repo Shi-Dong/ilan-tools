@@ -3809,6 +3809,7 @@ _register_task_shortcut(
 )
 main.add_command(main.commands["reply"], "re")
 main.add_command(main.commands["notes"], "note")
+main.add_command(main.commands["switch-backend"], "backend")
 
 
 # ── dashboard ────────────────────────────────────────────────────────
