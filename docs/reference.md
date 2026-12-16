@@ -88,7 +88,7 @@ Task xxx-cat-likes-fin added.
 Burnable (xxx-…): ilan done / ilan discard will delete it. Rename it to keep it.
 ```
 
-`-n`, `-f`, `--claude` / `--codex` and `--max` are all refused next to a bare instruction, in either order, with a pointer at the `-d` spelling where they combine. So `ilan add "…" --max` does not make a maxed burnable task; `ilan add -d "…" --max` does.
+`-n`, `-f`, `--claude` / `--codex` / `--gemini` and `--max` are all refused next to a bare instruction, in either order, with a pointer at the `-d` spelling where they combine. So `ilan add "…" --max` does not make a maxed burnable task; `ilan add -d "…" --max` does.
 
 `ilan branch` works the same way — leave `-n` off and the child is burnable, which is what you usually want from a branch taken just to try something:
 
@@ -145,7 +145,7 @@ The parent continues independently. The suffix guides the child agent's scope; i
 
 | Command | Description |
 |---|---|
-| `ilan task add [-n NAME] -d "prompt"` | Add a task (or use `-f file` / `-e`; name must be ≥ 3 chars, letters/digits/`-`/`_` only, and not all digits). Omit `-n` and the task is given a generated [burnable](#burnable-tasks-xxx-) name such as `xxx-cat-likes-fin`, which makes `done`/`discard` delete it. Pass `--claude` or `--codex` to pick the backend for this task (default: the `default-backend` config value) — see [Agent backends](#agent-backends). Pass `--max` to create the task already on its backend's [max model](#max-models-ilan-max--ilan-unmax). Or give the prompt bare with nothing else, `ilan task add "prompt"`: a burnable task on the default backend and model, refusing every other flag (combine them with `-d` instead). **`-h`** (as well as `--help`) prints a guide to the command — the four ways to give the prompt and the bare form's no-flag rule, naming and burnable names, backend and max model, and what to run next — followed by worked examples |
+| `ilan task add [-n NAME] -d "prompt"` | Add a task (or use `-f file` / `-e`; name must be ≥ 3 chars, letters/digits/`-`/`_` only, and not all digits). Omit `-n` and the task is given a generated [burnable](#burnable-tasks-xxx-) name such as `xxx-cat-likes-fin`, which makes `done`/`discard` delete it. Pass `--claude`, `--codex` or `--gemini` to pick the backend for this task (default: the `default-backend` config value) — see [Agent backends](#agent-backends). Pass `--max` to create the task already on its backend's [max model](#max-models-ilan-max--ilan-unmax). Or give the prompt bare with nothing else, `ilan task add "prompt"`: a burnable task on the default backend and model, refusing every other flag (combine them with `-d` instead). **`-h`** (as well as `--help`) prints a guide to the command — the four ways to give the prompt and the bare form's no-flag rule, naming and burnable names, backend and max model, and what to run next — followed by worked examples |
 | `ilan task ls [-a] [-c] [NAME]` | List active tasks (`-a` includes `DONE`/`DISCARDED`, each shown with its [number](#task-numbers); `-c` prints only the pin marker, number, alias, name, and status, one task per line); if `NAME` is given, show its tail instead |
 | `ilan search PATTERN` | Print the `ilan ls -a -c` lines that contain `PATTERN`, keeping their colors. `PATTERN` is matched case-insensitively as a plain substring (not a regex) against the whole line, so it also matches on a number, an alias, or a status; `DONE` / `DISCARDED` tasks are always searched |
 | `ilan latest [-n N]` | List the tasks most recently marked `DONE`, newest first, **one line per task** in the shape `ilan ls -c` prints: the task's [number](#task-numbers), its name, and then the note you wrote with `ilan notes`, as `284 some-task [Notes: on shi-cpu-2]`. No header, no rules, nothing that needs a wide window; a task with no note simply ends at its name. `-n` says how many lines to show (default 10, minimum 1); asking for more than there are simply shows them all. The order is *when each task was closed*, which is neither number order nor the [activation order](#listing-order) of the listings — a task revived and closed again comes back to the top under its old number. `DISCARDED` tasks are left out, so every number on screen is one `ilan undone` accepts, and a [burnable](#burnable-tasks-xxx-) `xxx-` task never appears at all, since `done` deletes it rather than closing it. A note is the one thing here that can run long: newlines inside it are collapsed to spaces, and a note too wide for the window is cut with an `…` *inside* the brackets — `[Notes: the beginning…]` — so the pair always closes and a task is always exactly one line. A window with no room left for a note drops the `[Notes: …]` altogether rather than printing an empty one, and `ilan info NAME` prints the note whole. Redirected to a file or piped into `grep` there is no window to cut to, so nothing is cut |
@@ -178,10 +178,10 @@ The parent continues independently. The suffix guides the child agent's scope; i
 | `ilan task unread NAME [NAME...]` | Restore the unread marker on task(s) |
 | `ilan task pin NAME` | Pin a task to the top of `ilan ls` / `ilan dashboard`; the row is marked with a `→` before its `(Alias) Name`. A pinned `DONE` / `DISCARDED` task stays visible without `-a` |
 | `ilan task unpin NAME` | Remove the pin, returning the task to its place in [activation order](#listing-order) (and hiding it again if it is `DONE` / `DISCARDED`) |
-| `ilan task max NAME` | Run this task on its backend's max model instead of the default — the newest Fable on `claude`, the newest Astra on `codex`, looked up at every spawn so the task moves to each new release on its own (see [Max models](#max-models-ilan-max--ilan-unmax)). In `ilan ls` / `ilan dashboard` a maxed task is told apart by its alias, which is written `[GK]` — capitals inside square brackets, in the red the `FABLE` / `ASTRA` tag used to be drawn in — where an ordinary task shows `(gk)` in pink; no tag is printed there. The web app still shows a red tag naming the model (`FABLE`, `ASTRA`) beside the status on its task list, and beside the status on the task's own page. Takes effect on the task's next agent spawn. A maxed task stays maxed across backend switches, running and tagged as the destination's max model. |
-| `ilan task unmax NAME` | Reset the task's model back to the `model-claude` / `model-codex` config default |
-| `ilan task level NAME LEVEL` | Set the task's reasoning level to `low`, `medium` or `max` (case-insensitive; any other value is rejected). The level is stored on the task and translated at every spawn for the backend the task is on then: `low` and `medium` pass through unchanged, and `max` becomes `--effort max` on `claude` and `-c model_reasoning_effort="xhigh"` on `codex`, the top of each ladder. `ilan attach` resumes the session at the same effort. New tasks start at `low` (so do tasks stored before levels existed); a branch keeps its parent's level, except that an [`ilan btw`](#quick-side-questions) side question always starts at `low`; a backend switch keeps it. Takes effect on the task's next agent spawn. Shown in the `Reasoning` column of `ilan ls` / `ilan dashboard` |
-| `ilan task switch-backend NAME` | Toggle the task's agent backend (`claude` ↔ `codex`). Maxed tasks stay maxed (`FABLE` ↔ `ASTRA`). Lazy: takes effect on the task's next spawn, and the new backend catches up on its next turn. Not allowed on a `WORKING` or `SLEEPING` task (warns and does nothing) — wait for the agent to finish or kill it first. See [Agent backends](#agent-backends) |
+| `ilan task max NAME` | Run this task on its backend's max model instead of the default — the newest Fable on `claude`, Astra on `codex`, or Carbon on `gemini`, looked up at every spawn so the task moves to each new release on its own (see [Max models](#max-models-ilan-max--ilan-unmax)). In `ilan ls` / `ilan dashboard` a maxed task is told apart by its alias, which is written `[GK]` — capitals inside square brackets, in the red the `FABLE` / `ASTRA` tag used to be drawn in — where an ordinary task shows `(gk)` in pink; no tag is printed there. The web app still shows a red tag naming the model (`FABLE`, `ASTRA`) beside the status on its task list, and beside the status on the task's own page. Takes effect on the task's next agent spawn. A maxed task stays maxed across backend switches, running and tagged as the destination's max model. |
+| `ilan task unmax NAME` | Reset the task's model back to the regular model for its backend |
+| `ilan task level NAME LEVEL` | Set the task's reasoning level to `low`, `medium` or `max` (case-insensitive; any other value is rejected). The level is stored on the task and translated at every spawn for the backend the task is on then: `low` and `medium` pass through unchanged, and `max` becomes `--effort max` on `claude` and `-c model_reasoning_effort="xhigh"` on `codex`. Gemini selects the `xhigh` Neon or `high` Carbon variant. `ilan attach` resumes the session at the same effort. New tasks start at `low` (so do tasks stored before levels existed); a branch keeps its parent's level, except that an [`ilan btw`](#quick-side-questions) side question always starts at `low`; a backend switch keeps it. Takes effect on the task's next agent spawn. Shown in the `Reasoning` column of `ilan ls` / `ilan dashboard` |
+| `ilan task switch-backend NAME [TARGET]` | Pick a backend with ↑/↓ and Enter. Esc cancels. For scripts, pass `claude`, `codex` or `gemini` as TARGET. Maxed tasks stay maxed. Lazy: takes effect on the task's next spawn, and the new backend catches up on its next turn. Not allowed on a `WORKING` or `SLEEPING` task (warns and does nothing) — wait for the agent to finish or kill it first. See [Agent backends](#agent-backends) |
 | `ilan task rm NAME [NAME...]` | Delete task(s) and all their data; surviving descendants remain and are re-parented |
 
 ### Replying to a task
@@ -260,7 +260,7 @@ Frequently used task commands have top-level aliases to save typing:
 | `ilan max NAME` | `ilan task max NAME` |
 | `ilan unmax NAME` | `ilan task unmax NAME` |
 | `ilan level NAME LEVEL` | `ilan task level NAME LEVEL` |
-| `ilan switch-backend NAME` | `ilan task switch-backend NAME` |
+| `ilan switch-backend NAME [TARGET]` | `ilan task switch-backend NAME [TARGET]` |
 
 ### Dashboard
 
@@ -362,7 +362,7 @@ Siblings orphaned by the same delete share one tombstone, chained deletes nest, 
 |---|---|
 | `ilan config [show]` | Print separate server-side and client-side configuration tables; bare `ilan config` is the same as `ilan config show` |
 | `ilan config set [-y] KEY VALUE` | Set a config value after confirming whether it changes the connected server or this client; `--yes` skips the prompt |
-| `ilan agent [--claude\|--codex]` | Edit the agent instruction file in the **server's** [`workdir`](#configuration-keys): `--claude` opens `CLAUDE.md`, `--codex` opens `AGENTS.md`, and with neither the server's `default-backend` decides. Before opening anything it prints the file's path on the server — followed by `(a link to …)` when it is a symlink, and by `on this machine` for a local server or `on the server at URL` with `ILAN_SERVER_URL` — and asks `Continue? [y/N]` on the same line, or on the next line when the path would not fit the terminal width (the path is never broken across lines); declining opens nothing, and **`-y`** (`--yes`) skips the question. The file is always the server's, also with `ILAN_SERVER_URL`: the CLI fetches its content, opens a local copy (named like the file, so the editor picks Markdown mode) in the client-side `editor`, and writes the copy back to the server on **every save** while the editor is open, plus once more when it exits. When the file is a symlink, the file it points at is written and the link is kept. A file missing on the server is an error before the editor opens, and nothing is created. Each write carries the hash of the content it started from; if the file changed on the server in the meantime the write is refused, nothing more is uploaded, and the CLI exits 1 naming the local copy that still holds your edit. Closing the editor without changing anything writes nothing |
+| `ilan agent [--claude\|--codex\|--gemini]` | Edit the agent instruction file in the **server's** [`workdir`](#configuration-keys): `--claude` opens `CLAUDE.md`, `--codex` opens `AGENTS.md`, `--gemini` opens `GEMINI.md`, and with no flag the server's `default-backend` decides. Before opening anything it prints the file's path on the server — followed by `(a link to …)` when it is a symlink, and by `on this machine` for a local server or `on the server at URL` with `ILAN_SERVER_URL` — and asks `Continue? [y/N]` on the same line, or on the next line when the path would not fit the terminal width (the path is never broken across lines); declining opens nothing, and **`-y`** (`--yes`) skips the question. The file is always the server's, also with `ILAN_SERVER_URL`: the CLI fetches its content, opens a local copy (named like the file, so the editor picks Markdown mode) in the client-side `editor`, and writes the copy back to the server on **every save** while the editor is open, plus once more when it exits. When the file is a symlink, the file it points at is written and the link is kept. A file missing on the server is an error before the editor opens, and nothing is created. Each write carries the hash of the content it started from; if the file changed on the server in the meantime the write is refused, nothing more is uploaded, and the CLI exits 1 naming the local copy that still holds your edit. Closing the editor without changing anything writes nothing |
 | `ilan clean DURATION` | Delete tasks whose last change is older than DURATION (e.g. `5h`, `3d`); never touches tasks that have children |
 | `ilan clear-everything` | Delete all tasks, logs, and data (requires confirmation) |
 | `ilan update` | Pull the latest ilan-tools from remote and reinstall |
@@ -396,8 +396,8 @@ Use `-d`, `-f`, or `-e` when combining an assignment with `--level`; the bare
 instruction form continues to take no flags. Both `ilan branch` and
 `ilan task branch` accept these options.
 
-`--codex` and `--claude` choose the child's backend and are mutually exclusive.
-They combine with `-n`, `-d`, `-f`, `-e`, and `--level`; omit both to inherit
+`--gemini`, `--codex` and `--claude` choose the child's backend and are mutually exclusive.
+They combine with `-n`, `-d`, `-f`, `-e`, and `--level`; omit all three to inherit
 the parent's backend. For example, `ilan branch OLD -e --codex --level max`.
 A child on a different backend starts a fresh native session seeded with the
 inherited unified conversation log. The parent's backend and session stay unchanged.
@@ -418,7 +418,8 @@ before writing. Use `--yes` for non-interactive scripts.
 | Key | Default | Description |
 |---|---|---|
 | `workdir` | `~/.ilan` | Where all ilan data is stored |
-| `default-backend` | `claude` | Default agent backend for newly added tasks (`claude` or `codex`). Override per task with `ilan add --claude`/`--codex`, or flip an existing task with `ilan task switch-backend` — see [Agent backends](#agent-backends) |
+| `gemini-project` | _(empty)_ | Google Cloud project ID for Gemini. Required on the server. |
+| `default-backend` | `claude` | Default agent backend for newly added tasks (`claude`, `codex` or `gemini`). Override per task with `ilan add --claude`/`--codex`/`--gemini`, or flip an existing task with `ilan task switch-backend` — see [Agent backends](#agent-backends) |
 | `time-zone` | `US/Pacific` | Client-side: time zone for displayed timestamps; set it on each machine running the CLI. Accepts friendly aliases — see [Time-zone aliases](#time-zone-aliases) |
 | `model-claude` | `claude-opus-5-5` | Model passed verbatim to `claude -p --model` for tasks on the `claude` backend. Must be an exact Claude model id (e.g. `claude-opus-5-5`, `claude-sonnet-4-6`); CLI aliases like `opus` are rejected by `ilan config set` — see [Exact model ids](#exact-model-ids) |
 | `model-codex` | `gpt-6.2-sol` | Model passed verbatim to `codex exec --model` for tasks on the `codex` backend. Must be an exact model id (e.g. `gpt-6.2-sol`, `gpt-6-sol`, `gpt-5.1-codex-max`); bare aliases are rejected — see [Exact model ids](#exact-model-ids) |
@@ -625,6 +626,7 @@ next reply, with nothing to re-max.
 | --- | --- | --- |
 | `claude` | Anthropic's Fable (`claude-fable-5-2`) | `FABLE` |
 | `codex` | OpenAI's GPT-6.3 Astra (`gpt-6.3-astra`) | `ASTRA` |
+| `gemini` | Gemini 4 Carbon (`gemini-4-carbon`) | `CARBON` |
 
 While a task is maxed, its alias is printed in capitals inside square brackets
 in `ilan ls` and `ilan dashboard` — `[GK]` where an ordinary task shows `(gk)`
@@ -636,11 +638,11 @@ name the same task. On the web
 app the red tag is rendered beside the status on the task list, where it stays
 visible on a collapsed card, and beside the status on the task's own page. The
 mark is per task and persists across replies until you run `ilan unmax`, which
-puts the task back on the `model-claude` / `model-codex` config default. A
+puts the task back on the regular model for its backend. A
 change takes effect on the task's next agent spawn (the next reply), not on an
 already-running agent.
 
-Switching backends keeps a maxed task maxed: moved to Codex it runs Astra, and
+Switching backends keeps a maxed task maxed: moved to Codex it runs Astra, moved to Gemini it runs Carbon, and
 moved to Claude it runs Fable. The displayed tag changes immediately; the next
 reply runs on the new backend's max model. Run `ilan unmax` to clear the mark;
 subsequent backend switches keep the task on the configured defaults.
@@ -743,9 +745,32 @@ phone hears about every task.
 
 ## Agent backends
 
-Every task runs on an **agent backend** (its *engine*): Claude Code (`claude -p`)
-or Codex (`codex exec`). The backend is chosen per task, so a Claude task and a
-Codex task can run side by side in the same swarm.
+Choose Claude Code (`claude -p`), Codex (`codex exec`) or Gemini
+(Antigravity `agy --print`) independently for each task.
+
+For Gemini, install Antigravity and authenticate on the server host with
+[Google Cloud application default credentials](https://antigravity.google/docs/gemini-api/).
+Use a billing-enabled project with the Gemini Platform API enabled.
+
+```bash
+gcloud auth application-default login --project PROJECT_ID
+ilan config set gemini-project PROJECT_ID
+ilan add --gemini -n example -d "Review the changes"
+ilan switch-backend example codex
+```
+
+Gemini uses Neon by default. `ilan max` selects Carbon. The reasoning level
+selects the model suffix (`low`, `medium`, or the highest available level).
+Ilan requests Google Cloud billing in the global region even when `api-key-mode`
+is off. It removes inherited Google API keys and never retries on subscription
+quota. Check the task stderr on authentication or quota errors. Reply after
+fixing the problem to replay the pending messages. Antigravity runs unattended
+with tool permissions auto-approved, so use a trusted workspace. Configure
+tools for the server account with `agy mcp add` and check them with `agy mcp list`.
+
+Antigravity resumes by conversation ID. A branch starts an independent
+conversation seeded with the inherited log. Token totals count only this
+invocation's completed steps. Antigravity reports no dollar cost.
 
 ```bash
 ilan config set default-backend codex  # default backend for new tasks
@@ -754,13 +779,13 @@ ilan task switch-backend fix-bug   # flip an existing task's backend
 ```
 
 - **Per-task selection.** New tasks use the `default-backend` config value unless `ilan add`
-  is given `--claude` or `--codex`. The task's name is tinted by its engine in `ilan ls` /
-  `ilan dashboard` — orange for Claude, light blue for Codex — so the running
+  is given `--claude`, `--codex` or `--gemini`. The task's name is tinted by its engine in `ilan ls` /
+  `ilan dashboard` — orange for Claude, light blue for Codex, purple for Gemini — so the running
   backend is legible at a glance.
 - **No lost context on switch.** Each backend keeps its *own* native session for
   the task, so switching away and back resumes that backend's conversation rather
   than starting over. On top of the native sessions, ilan keeps a unified
-  conversation log (the user prompts + final assistant replies, spanning both
+  conversation log (the user prompts + final assistant replies, spanning all
   backends).
 - **Catch-up on switch.** `ilan task switch-backend` is *lazy* — it only
   rewires which backend the task uses on its next spawn. A running (`WORKING`
@@ -789,8 +814,7 @@ rule with `api-key-claude`; ilan also removes inherited `ANTHROPIC_API_KEY` and
 `ANTHROPIC_AUTH_TOKEN` values in subscription mode. See the `api-key-mode` note
 under [Configuration keys](#configuration-keys).
 
-The two backends read their project context from different files — Claude Code
-from `CLAUDE.md`, Codex from `AGENTS.md`. To keep the same standing instructions
+Claude Code reads `CLAUDE.md`, Codex reads `AGENTS.md` and Gemini reads `GEMINI.md`. To keep the same standing instructions
 reaching whichever backend runs a task, see
 [CLAUDE_VS_CODEX.md](../CLAUDE_VS_CODEX.md).
 
@@ -857,7 +881,7 @@ All `claude -p` processes are spawned with `cwd` set to the configured workdir s
                                             └────────────────┘
 ```
 
-The server auto-starts on the first CLI command and recovers gracefully on restart by reading task state and agent output files from the workdir. The runner drives each task through a pluggable backend adapter (`src/ilan/backends/`: `claude.py`, `codex.py`) selected by the task's engine — see [Agent backends](#agent-backends).
+The server auto-starts on the first CLI command and recovers gracefully on restart by reading task state and agent output files from the workdir. The runner drives each task through a pluggable backend adapter (`src/ilan/backends/`: `claude.py`, `codex.py`, `gemini.py`) selected by the task's engine — see [Agent backends](#agent-backends).
 
 ## Gist conversation mirroring
 

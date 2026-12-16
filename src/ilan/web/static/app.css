@@ -54,6 +54,7 @@
    * being markedly darker. Dark mode below uses the terminal colours verbatim. */
   --engine-claude: #995500;
   --engine-codex: #00479e;
+  --engine-gemini: #7138ac;
 
   /* Ink for the card's two quiet actions. These colour a glyph and a label on
    * the card itself, so each needs 4.5:1 against it — a stricter test than the
@@ -193,6 +194,7 @@
      * same colour. */
     --engine-claude: #ffaf00;
     --engine-codex: #afd7ff;
+    --engine-gemini: #b58af6;
 
     /* grey27 verbatim: on a dark card the terminal's own fill works unchanged,
      * and both name colours clear 5:1 on it. */
@@ -730,6 +732,9 @@ textarea.field {
  * and inherits the default text colour, exactly as ENGINE_NAME_STYLE.get()
  * falls back to no style. */
 .engine-claude { color: var(--engine-claude); }
+.btn.engine-claude { color: var(--engine-claude); }
+.btn.engine-codex { color: var(--engine-codex); }
+.btn.engine-gemini, .engine-gemini { color: var(--engine-gemini); }
 .engine-codex { color: var(--engine-codex); }
 
 .alias {

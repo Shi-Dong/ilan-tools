@@ -7,25 +7,25 @@
 <p align="center">
   <a href="https://github.com/Shi-Dong/ilan-tools/actions/workflows/tests.yml"><img src="https://github.com/Shi-Dong/ilan-tools/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
   <img src="https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white" alt="Python 3.11+">
-  <img src="https://img.shields.io/badge/backends-Claude%20Code%20%7C%20Codex-555" alt="Backends: Claude Code and Codex">
+  <img src="https://img.shields.io/badge/backends-Claude%20Code%20%7C%20Codex%20%7C%20Gemini-555" alt="Backends: Claude Code, Codex and Gemini">
 </p>
 
-Ilan turns a to-do list into a fleet of autonomous coding agents. Describe a task in one line and Ilan hands it to [Claude Code](https://docs.anthropic.com/en/docs/claude-code) or [Codex](https://github.com/openai/codex) in the background, right away. Come back whenever you like: read what the agent did, answer its questions, and move on to the next task.
+Ilan turns a to-do list into a fleet of autonomous coding agents. Describe a task in one line and Ilan hands it to [Claude Code](https://docs.anthropic.com/en/docs/claude-code), [Codex](https://github.com/openai/codex) or Gemini through Antigravity in the background, right away. Come back whenever you like: read what the agent did, answer its questions, and move on to the next task.
 
 ## Why Ilan
 
 - **No waiting, no babysitting.** A task starts the moment you add it or reply to it. There is no queue and no cap on how many agents run at once; a background server spawns them, reaps them, and remembers everything.
 - **Every task is a conversation.** Agents report back and stop when they are done or blocked. Reply to unblock them, `tap` a busy one for a progress report, `cancel` a message you regret, or tell an idle agent to `sleep` and check in later.
-- **Two backends, one workflow.** Run Claude Code and Codex tasks side by side, and move a task between them at any time. Each backend keeps its own session and is caught up on whatever it missed.
+- **Three backends, one workflow.** Run Claude Code, Codex and Gemini tasks side by side, and move a task between them at any time. Each backend keeps its own session and is caught up on whatever it missed.
 - **Handles you can type.** Active tasks get a two-letter alias (`ilan re sd "try v2"`), closed tasks get a permanent number, and unnamed `xxx-` tasks delete themselves when closed.
 - **Branch instead of repeating yourself.** Fork a task into a child that inherits the whole conversation, try two approaches in parallel, and read the family tree off `ilan info`.
 - **Everything at a glance.** `ilan ls` and a live `ilan dashboard` show each task's status, an unread marker, its reasoning level, and a one-line AI summary of the agent's latest reply.
 - **Wherever you are.** A phone-first web app ships with the server, and every conversation can be mirrored to a secret GitHub Gist for a clean, shareable read.
-- **More brain when it matters.** Pin a hard task to the biggest model its backend has with `ilan max` — Claude's Fable, Codex's Astra — and drop back to the default with `ilan unmax`.
+- **More brain when it matters.** Pin a hard task to the biggest model its backend has with `ilan max` — Claude's Fable, Codex's Astra or Gemini's Carbon — and drop back to the default with `ilan unmax`.
 
 ## Installation
 
-Ilan needs Python 3.11+, [uv](https://github.com/astral-sh/uv), [tmux](https://github.com/tmux/tmux), and at least one agent CLI ([`claude`](https://docs.anthropic.com/en/docs/claude-code) or [`codex`](https://github.com/openai/codex)) that is installed and logged in.
+Ilan needs Python 3.11+, [uv](https://github.com/astral-sh/uv), [tmux](https://github.com/tmux/tmux), and at least one agent CLI ([`claude`](https://docs.anthropic.com/en/docs/claude-code), [`codex`](https://github.com/openai/codex) or [`agy`](https://antigravity.google/docs/gemini-api/)) that is installed and logged in.
 
 ```bash
 git clone git@github.com:Shi-Dong/ilan-tools.git
@@ -89,7 +89,7 @@ Every task command has a top-level shorthand, so `ilan task reply` is just `ilan
 
 | Command | What it does |
 |---|---|
-| `ilan add [-n NAME] (-d "prompt" \| -f FILE \| -e) [--claude \| --codex] [--max] [--level LEVEL]` | Add a task and start it. Omit `-n` for a burnable task; `--max` starts it on its backend's max model; `--level low\|medium\|max` starts it at that reasoning level instead of `low`. |
+| `ilan add [-n NAME] (-d "prompt" \| -f FILE \| -e) [--claude \| --codex \| --gemini] [--max] [--level LEVEL]` | Add a task and start it. Omit `-n` for a burnable task; `--max` starts it on its backend's max model; `--level low\|medium\|max` starts it at that reasoning level instead of `low`. |
 | `ilan add "prompt"` | The quick form: a burnable task on the default backend and model. Takes no other flag; to combine flags, use `-d`. |
 | `ilan branch NAME "prompt"` | Quickly branch a burnable task from a task name or alias, inheriting its context. Takes no other flag; use `-d` or `-f` to combine with `-n`. |
 | `ilan btw NAME "question"` | Create `xxx-<full-parent-name>-btw` from a task name or alias, adding `-2`, `-3`, etc. if the name is taken. Use `-e` instead of inline text to write the question in your configured editor. The child focuses on the new request and leaves earlier work and running jobs to the parent. It starts at the `low` reasoning level, whatever the parent runs at. |
@@ -98,7 +98,7 @@ Every task command has a top-level shorthand, so `ilan task reply` is just `ilan
 | `ilan latest [-n N]` | List the tasks most recently marked done, newest first, one plain line per task: `284 some-task [Notes: …]`. `-n` sets how many to show (default 10). |
 | `ilan tail NAME [-n N]` | Show the latest reply with the prompt behind it, then which model wrote it, at what effort and cost, and the token counts. `-n` shows the last N replies. |
 | `ilan task show NAME` | Print the task's full prompt. |
-| `ilan task path NAME` | Print the path of the task's Claude Code session log. |
+| `ilan task path NAME` | Print the path of the task's native session file. |
 | `ilan check-model NAME` | Print the model that wrote the last reply. |
 | `ilan log NAME [-p]` | Open the whole conversation in your editor; `-p` prints the log path instead. |
 | `ilan open NAME` | Open the task's Gist history in the browser. |
@@ -121,7 +121,7 @@ Every task command has a top-level shorthand, so `ilan task reply` is just `ilan
 
 `ilan branch OLD -e --codex --level max` writes the child's assignment in your
 editor and runs it on Codex at maximum reasoning effort. Use `--claude` for
-Claude Code instead; the backend flags are mutually exclusive. Without either,
+Claude Code or `--gemini` for Gemini. Without a backend flag,
 the child inherits its parent's backend.
 
 | Command | What it does |
@@ -140,9 +140,9 @@ the child inherits its parent's backend.
 
 | Command | What it does |
 |---|---|
-| `ilan level NAME low\|medium\|max` | Set how hard the task's agent thinks. `low` and `medium` mean the same on both backends; `max` is `max` on Claude and `xhigh` on Codex. New tasks start at `low`, and a branch keeps its parent's level. The `Reasoning` column in `ilan ls` and `ilan dashboard` shows `low ⋅ medium ⋅ max` with the active level coloured (green `low`, yellow `medium`, red `max`) and the others grey; `ilan ls -c` ends each line with just the active level in curly brackets, such as `{low}`, brackets and all in the level's colour. Takes effect on the next reply. |
-| `ilan max NAME` / `ilan unmax NAME` | Run the task on its backend's max model — the newest Fable on `claude`, the newest Astra on `codex` — or return to the configured default. A maxed task moves to each new release on its own. In `ilan ls` and `ilan dashboard` a maxed task's alias is written `[GK]` — capitals in square brackets, in red — where an ordinary task's is `(gk)` in pink. Takes effect on the next reply. |
-| `ilan switch-backend NAME` | Move an idle task between Claude Code and Codex. Maxed tasks stay maxed (FABLE ↔ ASTRA). The new backend catches up on its first turn. |
+| `ilan level NAME low\|medium\|max` | Set how hard the task's agent thinks. `low` and `medium` mean the same on all backends. `max` selects `max` on Claude, `xhigh` on Codex and Neon, and `high` on Carbon. New tasks start at `low`, and a branch keeps its parent's level. The `Reasoning` column in `ilan ls` and `ilan dashboard` shows `low ⋅ medium ⋅ max` with the active level coloured (green `low`, yellow `medium`, red `max`) and the others grey; `ilan ls -c` ends each line with just the active level in curly brackets, such as `{low}`, brackets and all in the level's colour. Takes effect on the next reply. |
+| `ilan max NAME` / `ilan unmax NAME` | Run the task on its backend's max model — the newest Fable on `claude`, Astra on `codex`, Carbon on `gemini` — or return to the configured default. A maxed task moves to each new release on its own. In `ilan ls` and `ilan dashboard` a maxed task's alias is written `[GK]` — capitals in square brackets, in red — where an ordinary task's is `(gk)` in pink. Takes effect on the next reply. |
+| `ilan switch-backend NAME [TARGET]` | Pick a backend with ↑/↓ and Enter, or supply `claude`, `codex` or `gemini`. Esc cancels. Max and reasoning settings carry over. The new backend catches up on its first turn. |
 | `ilan task kill NAME` | Stop a `WORKING` or `SLEEPING` agent. The task moves to `ERROR` until you reply. |
 
 ### Close and clean up
@@ -163,7 +163,7 @@ the child inherits its parent's backend.
 | `ilan ping [-c N]` | Measure the round trip to a remote server. |
 | `ilan config [show]` | Print the server-side and client-side settings. |
 | `ilan config set [-y] KEY VALUE` | Change a setting; `-y` skips the "server or client?" confirmation. |
-| `ilan agent [--claude\|--codex]` | Edit the server's `CLAUDE.md` or `AGENTS.md` (in its `workdir`) in your editor; every save goes back to the server. It names the file and the machine it is on and asks first (`-y` skips). No flag means `default-backend`. |
+| `ilan agent [--claude\|--codex\|--gemini]` | Edit the server's `CLAUDE.md`, `AGENTS.md` or `GEMINI.md` (in its `workdir`) in your editor; every save goes back to the server. It names the file and the machine it is on and asks first (`-y` skips). No flag means `default-backend`. |
 | `ilan update` | Pull the latest ilan-tools and reinstall. |
 
 ## Configuration
@@ -173,7 +173,8 @@ Settings live in `~/.config/ilan/config.json`. Most are **server-side** and appl
 | Key | Default | What it does |
 |---|---|---|
 | `workdir` | `~/.ilan` | Where tasks, conversation logs, and agent output are stored. |
-| `default-backend` | `claude` | Backend for new tasks, `claude` or `codex`. |
+| `gemini-project` | _(empty)_ | Google Cloud project ID for [Antigravity billing](docs/reference.md#agent-backends). Required for Gemini. |
+| `default-backend` | `claude` | Backend for new tasks, `claude`, `codex` or `gemini`. |
 | `model-claude` | `claude-opus-5-5` | Exact model id for Claude tasks. Aliases such as `opus` are rejected. |
 | `model-codex` | `gpt-6.2-sol` | Exact model id for Codex tasks. |
 | `api-key-mode` | `false` | `true` bills agents to the API keys below; `false` uses each CLI's own login. |
@@ -193,10 +194,11 @@ Settings live in `~/.config/ilan/config.json`. Most are **server-side** and appl
 ```bash
 ilan config set default-backend codex     # new tasks go to Codex
 ilan add -n fix-bug -d "…" --claude       # except this one
-ilan switch-backend fix-bug               # move it later
+ilan switch-backend fix-bug               # choose interactively
+ilan switch-backend fix-bug gemini        # select Gemini directly
 ```
 
-Task names are tinted by backend in every listing: orange for Claude, light blue for Codex. Each backend keeps its own native session for the task, and alongside them Ilan keeps one unified log of prompts and replies, so a switch never loses history: the incoming backend resumes its own session and is briefed on the turns it missed. The two CLIs read their standing instructions from different files, `CLAUDE.md` and `AGENTS.md`; [CLAUDE_VS_CODEX.md](CLAUDE_VS_CODEX.md) shows how to keep them in sync.
+Task names are tinted by backend in every listing: orange for Claude, light blue for Codex, purple for Gemini. Each backend keeps its own native session for the task, and alongside them Ilan keeps one unified log of prompts and replies, so a switch never loses history: the incoming backend resumes its own session and is briefed on the turns it missed. The CLIs read `CLAUDE.md`, `AGENTS.md` and `GEMINI.md` respectively; [CLAUDE_VS_CODEX.md](CLAUDE_VS_CODEX.md) shows how to keep them in sync.
 
 ## Web app
 

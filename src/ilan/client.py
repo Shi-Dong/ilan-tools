@@ -269,7 +269,8 @@ class Client:
     def set_level(self, name: str, level: str) -> dict:
         return self.post(f"/tasks/{name}/level", {"level": level})
 
-    def switch_backend(self, name: str) -> dict:  return self.post(f"/tasks/{name}/switch-backend")
+    def switch_backend(self, name: str, engine: str) -> dict:
+        return self.post(f"/tasks/{name}/switch-backend", {"engine": engine})
 
     def reply(
         self, name: str, message: str, every_seconds: int | None = None,

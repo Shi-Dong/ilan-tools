@@ -114,7 +114,7 @@ class TestWhatTheHelpSays:
         self, runner: CliRunner, prefix: list[str]
     ) -> None:
         out = " ".join(_help(runner, [*prefix, "-h"]).split())
-        assert "--claude or --codex runs this task on that backend" in out
+        assert "--claude, --codex or --gemini runs this task on that backend" in out
         assert "the default-backend config key decides" in out
         assert "--max starts the task on its backend's max model" in out
         assert "FABLE on Claude and ASTRA on Codex" in out

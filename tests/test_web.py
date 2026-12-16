@@ -172,7 +172,7 @@ def test_engine_colour_classes_are_defined_in_both_schemes():
     css = web.read_asset("app.css").decode()
 
     classes = set(re.findall(r"'(engine-[a-z]+)'", js))
-    assert classes == {"engine-claude", "engine-codex"}, classes
+    assert classes == {"engine-claude", "engine-codex", "engine-gemini"}, classes
 
     for name in classes:
         assert f".{name} {{" in css, f"{name} is used by app.js but not styled"

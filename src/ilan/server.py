@@ -22,7 +22,6 @@ from pathlib import Path
 from urllib.parse import parse_qs
 
 from ilan import __version__, config as cfg, get_git_commit, web
-from ilan.backends.claude import last_assistant_model
 from ilan.gist import GistSyncer, find_entry_comment_url, github_token, last_comment_url
 from ilan.oneliner import Summarizer
 from ilan.push import PushNotifier
@@ -597,6 +596,11 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                               f"running the CLI, not the server."},
                     400,
                 )
+                return
+            if key == "gemini-project" and (
+                not isinstance(value, str) or not re.fullmatch(r"[a-z][a-z0-9-]{4,28}[a-z0-9]", value)
+            ):
+                self._json({"error": "Expected a Google Cloud project ID."}, 400)
                 return
             if key == "default-backend" and value not in VALID_ENGINES:
                 self._json(
@@ -1317,7 +1321,7 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
             new_name = body.get("new_name")
             engine = body.get("engine")
             if engine is not None and engine not in VALID_ENGINES:
-                self._json({"error": "Invalid backend. Use claude or codex."}, 400)
+                self._json({"error": "Invalid backend. Use claude, codex or gemini."}, 400)
                 return
             level = body.get("level")
             if level is not None:
@@ -1480,7 +1484,12 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                     )
                     return
                 from_engine = task.engine
-                target = other_engine(from_engine)
+                # Older clients send an empty POST for the original two-way toggle.
+                body = self._body()
+                target = body.get("engine", other_engine(from_engine))
+                if target not in VALID_ENGINES:
+                    self._json({"error": "Invalid backend"}, 400)
+                    return
                 self._ilan.runner.switch_engine(task, target)
             self._json({
                 "ok": True,
@@ -1631,7 +1640,7 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
             if not log_file.exists():
                 self._json({"error": f"Session log file missing: {log_file}"}, 404)
                 return
-            model = last_assistant_model(log_file)
+            model = self._ilan.runner._backend_for(task.engine).last_assistant_model(log_file)
             if model is None:
                 self._json(
                     {"error": f"No assistant message found in session log for task {task.name}"},

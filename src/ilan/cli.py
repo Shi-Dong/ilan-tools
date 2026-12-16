@@ -37,7 +37,7 @@ from rich.text import Text
 from rich.tree import Tree
 
 from ilan import config as cfg
-from ilan.backends import ClaudeBackend, CodexBackend
+from ilan.backends import BACKENDS
 from ilan.client import Client
 from ilan.models import (
     BURNABLE_PREFIX,
@@ -46,6 +46,8 @@ from ilan.models import (
     ENGINE_CLAUDE,
     ENGINE_CODEX,
     ENGINE_NAME_STYLE,
+    ENGINE_GEMINI,
+    VALID_ENGINES,
     MAX_BOOKMARKS,
     MAX_NOTES_LENGTH,
     MIN_BOOKMARK_PREFIX,
@@ -739,7 +741,7 @@ a burnable task outright instead of parking it in the closed list. The
 name is all that decides, so ilan rename turns a burnable task into a
 keeper, or a keeper into a burnable one, at any time.
 
-Backend and model: --claude or --codex runs this task on that backend;
+Backend and model: --claude, --codex or --gemini runs this task on that backend;
 left out, the default-backend config key decides. --max starts the task on
 its backend's max model, FABLE on Claude and ASTRA on Codex, for work worth
 that model's price; ilan unmax NAME steps it back down later, and ilan max
@@ -785,6 +787,7 @@ Examples:
               help="Write the initial instruction in the configured editor.")
 @click.option("--claude", "agent", flag_value="claude", default=None,
               help="Run this task on the Claude backend (the default).")
+@click.option("--gemini", "agent", flag_value=ENGINE_GEMINI, help="Run on Antigravity.")
 @click.option("--codex", "agent", flag_value="codex",
               help="Run this task on the Codex backend.")
 @click.option("--max", "max_model", is_flag=True, default=False,
@@ -2785,28 +2788,33 @@ def _do_branch(
 @click.option("--level", default=None,
               type=click.Choice(REASONING_LEVELS, case_sensitive=False),
               help="Set the child's reasoning level from its first answer on.")
+@click.option("--gemini", is_flag=True, help="Run the child on Antigravity.")
 @click.option("--codex", is_flag=True, help="Run the child on Codex.")
 @click.option("--claude", is_flag=True, help="Run the child on Claude Code.")
 def task_branch(
     old_name: str, instruction: str | None, new_name: str | None,
     file_path: str | None, description: str | None, editor: bool, level: str | None,
-    codex: bool, claude: bool,
+    codex: bool, claude: bool, gemini: bool,
 ) -> None:
     """Branch a new task from OLD_NAME (or an alias), inheriting its full context.
 
     A bare INSTRUCTION is the quick form: a burnable child with no flags.
     Use -d "…", -f FILE or -e to combine the assignment with -n or --level.
     --level overrides the inherited reasoning level (low, medium or max).
-    --codex or --claude selects the child's backend; otherwise it is inherited.
+    --codex, --gemini or --claude selects the child's backend; otherwise it is inherited.
     These backend flags are mutually exclusive and combine with -e and --level.
 
     Without ``-n`` the child is given a random burnable name (e.g.
     ``xxx-cat-likes-fin``): ``ilan done`` / ``ilan discard`` delete such a task
     instead of closing it. Rename it to keep it.
     """
+    if gemini and (codex or claude):
+        raise click.UsageError("--gemini, --codex and --claude are mutually exclusive.")
     if codex and claude:
         raise click.UsageError("--codex and --claude are mutually exclusive.")
-    engine = "codex" if codex else "claude" if claude else None
+    engine = next((name for name, enabled in (
+        (ENGINE_GEMINI, gemini), (ENGINE_CODEX, codex), (ENGINE_CLAUDE, claude),
+    ) if enabled), None)
     if instruction is not None and (level is not None or engine is not None):
         raise click.UsageError('Use -d "…", -f FILE or -e with backend or level flags.')
     if editor:
@@ -2912,7 +2920,7 @@ def _do_attach(name: str) -> None:
         raise SystemExit(1)
 
     engine = t.get("engine") or DEFAULT_ENGINE
-    backend = CodexBackend() if engine == ENGINE_CODEX else ClaudeBackend()
+    backend = BACKENDS[engine]()
 
     if not backend.find_session_log(session_id):
         console.print(
@@ -2929,16 +2937,20 @@ def _do_attach(name: str) -> None:
     # code (between ``ilan update`` and a restart) from handing this backend's
     # CLI the other backend's stale max pin.
     model = t.get("model") if t.get("max_tag") else None
-    argv = backend.build_attach_command(
-        session_id, model, effort=backend_effort(engine, t.get("reasoning")),
-    )
+    try:
+        argv = backend.build_attach_command(
+            session_id, model,
+            effort=backend_effort(engine, t.get("reasoning"), maxed=bool(model)),
+        )
+    except ValueError as exc:
+        raise click.ClickException(str(exc)) from exc
     os.execvp(argv[0], argv)
 
 
 @task_group.command("attach")
 @click.argument("name", shell_complete=_complete_task_names)
 def task_attach(name: str) -> None:
-    """Attach to a task's agent session (Claude Code or Codex) interactively."""
+    """Attach to a task's agent session (Claude Code, Codex or Gemini) interactively."""
     _do_attach(name)
 
 
@@ -3614,7 +3626,7 @@ def _do_unmax(name: str) -> None:
 def task_max(name: str) -> None:
     """Run a task on its backend's max model.
 
-    Fable on the claude backend, Astra on codex: always the newest release,
+    Fable on Claude, Astra on Codex, Carbon on Gemini: always the newest release,
     looked up at every spawn, so a maxed task follows each upgrade.
     """
     _do_max(name)
@@ -3648,20 +3660,53 @@ def _do_level(name: str, level: str) -> None:
 def task_level(name: str, level: str) -> None:
     """Set a task's reasoning level: low, medium or max.
 
-    low and medium mean the same on both backends; max is max on claude and
-    xhigh on codex. Takes effect from the task's next spawn.
+    Max selects max on Claude, xhigh on Codex and Neon, and high on Carbon. Takes effect from the task's next spawn.
     """
     _do_level(name, level.lower())
 
 
 # ── task switch-backend ──────────────────────────────────────────────
 
-def _do_switch_backend(name: str) -> None:
-    resp = _client().switch_backend(name)
+def _choose_backend(current: str) -> str | None:
+    index = VALID_ENGINES.index(current)
+    with Live(console=console, transient=True, auto_refresh=False) as menu:
+        while True:
+            rows = ["Select backend (↑/↓, Enter, Esc)"]
+            for i, engine in enumerate(VALID_ENGINES):
+                marker = "❯" if i == index else " "
+                suffix = " (current)" if engine == current else ""
+                rows.append(f"{marker} [bold {ENGINE_NAME_STYLE[engine]}]{engine}[/]{suffix}")
+            menu.update("\n".join(rows), refresh=True)
+            key = click.getchar()
+            if key in ("\x1b", "q"):
+                return None
+            if key in ("\r", "\n"):
+                return VALID_ENGINES[index]
+            if key in ("\x1b[A", "\x1bOA", "k"):
+                index = (index - 1) % len(VALID_ENGINES)
+            elif key in ("\x1b[B", "\x1bOB", "j"):
+                index = (index + 1) % len(VALID_ENGINES)
+
+
+def _do_switch_backend(name: str, target: str | None) -> None:
+    client = _client()
+    if target is None:
+        if not sys.stdin.isatty():
+            raise click.UsageError("Specify a backend when running non-interactively.")
+        info = client.get_task(name)
+        if _check_error(info):
+            raise SystemExit(1)
+        current = info["task"].get("engine") or DEFAULT_ENGINE
+        target = _choose_backend(current)
+        if target is None or target == current:
+            return
+    resp = client.switch_backend(name, target)
     if _check_error(resp):
         raise SystemExit(1)
     task_name = resp.get("name", name)
     from_engine = resp.get("from_engine", "")
+    if from_engine == resp.get("engine"):
+        return
     engine = resp.get("engine", "")
     from_style = ENGINE_NAME_STYLE.get(from_engine, "")
     to_style = ENGINE_NAME_STYLE.get(engine, "")
@@ -3674,16 +3719,17 @@ def _do_switch_backend(name: str) -> None:
 
 @task_group.command("switch-backend")
 @click.argument("name", shell_complete=_complete_task_names)
-def task_switch_backend(name: str) -> None:
-    """Toggle a task's agent backend (claude <-> codex).
+@click.argument("target", required=False, type=click.Choice(VALID_ENGINES))
+def task_switch_backend(name: str, target: str | None) -> None:
+    """Choose a backend interactively or specify TARGET.
 
     The switch is lazy: it only rewires which backend the task uses on its
     next spawn, and the task catches up on its next turn. A running task
     (WORKING or SLEEPING) cannot be switched — wait for the agent to finish
     (or kill it) first.
-    Maxed tasks stay maxed: FABLE switches to ASTRA, and ASTRA to FABLE.
+    Maxed tasks stay maxed and reasoning levels are preserved.
     """
-    _do_switch_backend(name)
+    _do_switch_backend(name, target)
 
 
 # ── top-level shorthands ─────────────────────────────────────────────
@@ -4000,7 +4046,7 @@ def _do_agent(engine: str, yes: bool) -> None:
 _AGENT_HELP = """\
 Edit the agent instruction file in the server's ilan workdir.
 
---claude opens CLAUDE.md and --codex opens AGENTS.md; with neither, the
+--claude opens CLAUDE.md and --codex opens AGENTS.md and --gemini opens GEMINI.md; with no flag, the
 server's default-backend decides. ilan first names the file and whether it
 is on this machine or on a remote server, and asks before opening it
 (-y skips the question). The file is always the server's, even
@@ -4014,9 +4060,10 @@ copy is kept so nothing is lost.
 """
 
 
-@main.command("agent", help=_AGENT_HELP, short_help="Edit CLAUDE.md or AGENTS.md on the server.")
+@main.command("agent", help=_AGENT_HELP, short_help="Edit the backend instruction file on the server.")
 @click.option("--claude", "engine", flag_value=ENGINE_CLAUDE, default=None,
               help="Open CLAUDE.md.")
+@click.option("--gemini", "engine", flag_value=ENGINE_GEMINI, help="Open GEMINI.md.")
 @click.option("--codex", "engine", flag_value=ENGINE_CODEX, help="Open AGENTS.md.")
 @click.option("-y", "--yes", is_flag=True, help="Skip the confirmation.")
 def agent(engine: str | None, yes: bool) -> None:

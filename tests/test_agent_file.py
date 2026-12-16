@@ -27,6 +27,8 @@ def _sha(text: str) -> str:
 def test_get_reads_each_backend_file(ilan_server: IlanServer, tmp_workdir: Path) -> None:
     (tmp_workdir / "CLAUDE.md").write_text("claude rules\n")
     (tmp_workdir / "AGENTS.md").write_text("codex rules\n")
+    (tmp_workdir / "GEMINI.md").write_text("gemini rules")
+    assert get_json(ilan_server, "/agent-file/gemini")["content"] == "gemini rules"
     claude = get_json(ilan_server, "/agent-file/claude")
     assert claude["name"] == "CLAUDE.md"
     assert claude["content"] == "claude rules\n"
@@ -52,7 +54,7 @@ def test_missing_file_is_an_error_and_is_not_created(
 
 
 def test_unknown_backend_is_refused(ilan_server: IlanServer) -> None:
-    assert "Unknown backend" in get_json(ilan_server, "/agent-file/gemini")["error"]
+    assert "Unknown backend" in get_json(ilan_server, "/agent-file/unknown")["error"]
 
 
 def test_write_through_symlink_keeps_the_link(

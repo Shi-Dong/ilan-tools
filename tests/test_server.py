@@ -2603,6 +2603,18 @@ def _park(
 
 
 class TestSwitchBackend:
+    def test_explicit_target(self, ilan_server: IlanServer) -> None:
+        _post(ilan_server, "/tasks", {"name": "sw-three", "prompt": "P", "max": True})
+        _park(ilan_server, "sw-three")
+        path = "/tasks/sw-three/switch-backend"
+        for target in ("gemini", "gemini", "codex", "claude"):
+            assert _post(ilan_server, path, {"engine": target})["engine"] == target
+            assert _get(ilan_server, "/tasks/sw-three")["task"]["max_tag"] == {
+                "gemini": "CARBON", "codex": "ASTRA", "claude": "FABLE",
+            }[target]
+        assert "error" in _post(ilan_server, path, {"engine": "invalid"})
+
+
     def test_toggles_claude_to_codex(self, ilan_server: IlanServer) -> None:
         _post(ilan_server, "/tasks", {"name": "sw-1", "prompt": "P"})
         _park(ilan_server, "sw-1")

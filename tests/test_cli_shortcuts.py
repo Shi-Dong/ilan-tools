@@ -2156,9 +2156,9 @@ class TestSwitchBackendCommand:
             "engine": "codex",
         }
         with patch("ilan.cli._client", return_value=client):
-            result = runner.invoke(main, ["task", "switch-backend", "my-task"])
+            result = runner.invoke(main, ["task", "switch-backend", "my-task", "codex"])
         assert result.exit_code == 0
-        client.switch_backend.assert_called_once_with("my-task")
+        client.switch_backend.assert_called_once_with("my-task", "codex")
         out = _strip_ansi(result.output)
         assert "my-task" in out
         assert "claude" in out and "codex" in out
@@ -2167,7 +2167,7 @@ class TestSwitchBackendCommand:
         client = _make_client()
         client.switch_backend.return_value = {"error": "Task foo is DONE; cannot switch its backend."}
         with patch("ilan.cli._client", return_value=client):
-            result = runner.invoke(main, ["task", "switch-backend", "foo"])
+            result = runner.invoke(main, ["task", "switch-backend", "foo", "codex"])
         assert result.exit_code == 1
 
     def test_top_level_shortcut(self, runner: CliRunner, tmp_config) -> None:
@@ -2179,9 +2179,9 @@ class TestSwitchBackendCommand:
             "engine": "codex",
         }
         with patch("ilan.cli._client", return_value=client):
-            result = runner.invoke(main, ["switch-backend", "my-task"])
+            result = runner.invoke(main, ["switch-backend", "my-task", "codex"])
         assert result.exit_code == 0
-        client.switch_backend.assert_called_once_with("my-task")
+        client.switch_backend.assert_called_once_with("my-task", "codex")
         out = _strip_ansi(result.output)
         assert "my-task" in out
         assert "claude" in out and "codex" in out
