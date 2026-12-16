@@ -423,6 +423,7 @@ before writing. Use `--yes` for non-interactive scripts.
 | `time-zone` | `US/Pacific` | Client-side: time zone for displayed timestamps; set it on each machine running the CLI. Accepts friendly aliases — see [Time-zone aliases](#time-zone-aliases) |
 | `model-claude` | `claude-opus-5-5` | Model passed verbatim to `claude -p --model` for tasks on the `claude` backend. Must be an exact Claude model id (e.g. `claude-opus-5-5`, `claude-sonnet-4-6`); CLI aliases like `opus` are rejected by `ilan config set` — see [Exact model ids](#exact-model-ids) |
 | `model-codex` | `gpt-6.2-sol` | Model passed verbatim to `codex exec --model` for tasks on the `codex` backend. Must be an exact model id (e.g. `gpt-6.2-sol`, `gpt-6-sol`, `gpt-5.1-codex-max`); bare aliases are rejected — see [Exact model ids](#exact-model-ids) |
+| `model-gemini` | `gemini-4-neon` | Base model for tasks on the `gemini` backend (suffixed with the task's reasoning effort when passed to `agy --model`). Must be an exact Gemini model id (e.g. `gemini-4-neon`, `gemini-4-hydrogen`); bare aliases are rejected — see [Exact model ids](#exact-model-ids) |
 | `editor` | `emacs` | Client-side: editor used by `ilan task log`, `ilan notes -e`, `ilan add -e`, `ilan reply -e`, and `ilan reply -u` |
 | `api-key-mode` | `false` | Server-side credential switch for agent messages. When `true` and the active backend's matching `api-key-*` value is non-empty, spawned agents use that API key. When `false`, or when the matching key is empty, ilan removes inherited backend API credentials and the CLI uses its stored team subscription login |
 | `api-key-claude` | _(empty)_ | Anthropic API key passed as `ANTHROPIC_API_KEY` to spawned Claude agents only while `api-key-mode` is `true`. Masked in `ilan config show` (only the last five characters are displayed, preceded by `**`) |
@@ -436,8 +437,8 @@ before writing. Use `--yes` for non-interactive scripts.
 
 ### Exact model ids
 
-`model-claude` and `model-codex` hold the exact model id handed to the
-backend CLI (`claude --model` / `codex exec --model`) — never a CLI alias
+`model-claude`, `model-codex`, and `model-gemini` hold the exact model id handed to the
+backend CLI (`claude --model` / `codex exec --model` / `agy --model`) — never a CLI alias
 like `opus`. Aliases hide which model actually runs and silently change
 meaning whenever the vendor re-points them, so `ilan config set` rejects
 values that don't look like an exact id:
@@ -447,10 +448,12 @@ ilan config set model-claude claude-opus-5-5    # OK
 ilan config set model-claude opus               # rejected
 ilan config set model-codex gpt-6.2-sol         # OK
 ilan config set model-codex sol                 # rejected
+ilan config set model-gemini gemini-4-neon      # OK
+ilan config set model-gemini neon               # rejected
 ```
 
 The guardrail is a format check — the vendor prefix (`claude-` for
-`model-claude`; `gpt-`/`o` for `model-codex`) plus version digits. It
+`model-claude`; `gpt-`/`o` for `model-codex`; `gemini-` for `model-gemini`) plus version digits. It
 rejects bare aliases and typos, but cannot verify that a well-formed id
 actually exists; the backend CLI reports that at spawn time. Config files
 written before this rule that still hold an alias fall back to the default

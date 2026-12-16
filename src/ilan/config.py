@@ -9,6 +9,7 @@ DEFAULTS: dict[str, str | int | bool] = {
     "workdir": "~/.ilan",
     "model-claude": "claude-opus-5-5",
     "model-codex": "gpt-6.2-sol",
+    "model-gemini": "gemini-4-neon",
     "time-zone": "US/Pacific",
     "editor": "emacs",
     "default-backend": "claude",
@@ -29,22 +30,26 @@ DEFAULTS: dict[str, str | int | bool] = {
 VALID_KEYS = set(DEFAULTS)
 
 # ── model ids ──────────────────────────────────────────────────────
-# ``model-claude`` / ``model-codex`` hold the exact model id handed to the
-# backend CLI (``claude --model`` / ``codex exec --model``). CLI aliases
-# like ``opus`` are rejected: they hide which model actually runs and
-# silently change meaning whenever the vendor re-points them.
-MODEL_KEYS = ("model-claude", "model-codex")
+# ``model-claude`` / ``model-codex`` / ``model-gemini`` hold the exact model id
+# handed to the backend CLI (``claude --model`` / ``codex exec --model`` /
+# ``agy --model``). CLI aliases like ``opus`` are rejected: they hide which
+# model actually runs and silently change meaning whenever the vendor re-points
+# them.
+MODEL_KEYS = ("model-claude", "model-codex", "model-gemini")
 
 _MODEL_ID_PATTERNS: dict[str, re.Pattern[str]] = {
     # e.g. claude-opus-5-5, claude-sonnet-4-6, claude-haiku-4-5-20251001
     "model-claude": re.compile(r"^claude-[a-z0-9]+(?:[.-][a-z0-9]+)*$"),
     # e.g. gpt-6.2-sol, gpt-6-sol, gpt-5.6-sol, gpt-5.1-codex-max, o3, o4-mini
     "model-codex": re.compile(r"^(?:gpt-|o)[0-9]+(?:[.-][a-z0-9]+)*$"),
+    # e.g. gemini-4-neon, gemini-4-carbon, gemini-4-hydrogen, gemini-3.1-pro
+    "model-gemini": re.compile(r"^gemini-[0-9]+(?:[.-][a-z0-9]+)*$"),
 }
 
 MODEL_ID_EXAMPLES = {
     "model-claude": "claude-opus-5-5",
     "model-codex": "gpt-6.2-sol",
+    "model-gemini": "gemini-4-neon",
 }
 
 
