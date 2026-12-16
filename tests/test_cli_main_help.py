@@ -36,13 +36,17 @@ def test_rendered_shortcuts_have_descriptions_before_targets(width: int) -> None
             rows[current] += " " + line.strip()
     shortcuts = [
         "info", "tail", "done", "discard", "undone", "undiscard", "unread",
-        "pin", "unpin", "max", "unmax", "level", "switch-backend", "rename",
+        "pin", "unpin", "max", "unmax", "level", "switch-backend", "backend", "rename",
         "alias", "tap", "cancel", "sleep", "attach", "log", "logs", "open",
         "bookmark", "bookmarks",
         "check-model", "ls", "add", "branch", "btw", "reply", "re", "notes", "note",
     ]
     for name in shortcuts:
-        target = {"re": "reply", "note": "notes"}.get(name, name)
+        target = {
+            "re": "reply",
+            "note": "notes",
+            "backend": "switch-backend",
+        }.get(name, name)
         description, reference = rows[name].split(" Shorthand for ", 1)
         assert description and description.endswith("."), rows[name]
         assert reference == f"'ilan task {target}'.", rows[name]

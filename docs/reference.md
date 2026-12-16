@@ -261,6 +261,7 @@ Frequently used task commands have top-level aliases to save typing:
 | `ilan unmax NAME` | `ilan task unmax NAME` |
 | `ilan level NAME LEVEL` | `ilan task level NAME LEVEL` |
 | `ilan switch-backend NAME [TARGET]` | `ilan task switch-backend NAME [TARGET]` |
+| `ilan backend NAME [TARGET]` | `ilan task switch-backend NAME [TARGET]` |
 
 ### Dashboard
 

@@ -142,7 +142,7 @@ the child inherits its parent's backend.
 |---|---|
 | `ilan level NAME low\|medium\|max` | Set how hard the task's agent thinks. `low` and `medium` mean the same on all backends. `max` selects `max` on Claude, `xhigh` on Codex and Neon, and `high` on Carbon. New tasks start at `low`, and a branch keeps its parent's level. The `Reasoning` column in `ilan ls` and `ilan dashboard` shows `low ⋅ medium ⋅ max` with the active level coloured (green `low`, yellow `medium`, red `max`) and the others grey; `ilan ls -c` ends each line with just the active level in curly brackets, such as `{low}`, brackets and all in the level's colour. Takes effect on the next reply. |
 | `ilan max NAME` / `ilan unmax NAME` | Run the task on its backend's max model — the newest Fable on `claude`, Astra on `codex`, Carbon on `gemini` — or return to the configured default. A maxed task moves to each new release on its own. In `ilan ls` and `ilan dashboard` a maxed task's alias is written `[GK]` — capitals in square brackets, in red — where an ordinary task's is `(gk)` in pink. Takes effect on the next reply. |
-| `ilan switch-backend NAME [TARGET]` | Pick a backend with ↑/↓ and Enter, or supply `claude`, `codex` or `gemini`. Esc cancels. Max and reasoning settings carry over. The new backend catches up on its first turn. |
+| `ilan switch-backend NAME [TARGET]` | Pick a backend with ↑/↓ and Enter, or supply `claude`, `codex` or `gemini`. Esc cancels. Max and reasoning settings carry over. The new backend catches up on its first turn. `ilan backend` is the same command. |
 | `ilan task kill NAME` | Stop a `WORKING` or `SLEEPING` agent. The task moves to `ERROR` until you reply. |
 
 ### Close and clean up
