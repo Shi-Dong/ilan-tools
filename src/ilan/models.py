@@ -204,13 +204,13 @@ def other_engine(engine: str) -> str:
 
 # Colour of a task's name in ls/dashboard, keyed by engine, so the running
 # backend is legible at a glance: light orange for Claude, light blue for Codex,
-# lavender purple for Gemini. Use Rich 256-color names (not 24-bit hex) so
+# cornflower blue for Gemini. Use Rich 256-color names (not 24-bit hex) so
 # terminals and tmux sessions without truecolor support don't drop the colour
 # and render the task name in default white.
 ENGINE_NAME_STYLE: dict[str, str] = {
     ENGINE_CLAUDE: "orange1",
     ENGINE_CODEX: "light_sky_blue1",
-    ENGINE_GEMINI: "medium_purple1",
+    ENGINE_GEMINI: "cornflower_blue",
 }
 
 

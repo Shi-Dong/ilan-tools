@@ -54,7 +54,7 @@
    * being markedly darker. Dark mode below uses the terminal colours verbatim. */
   --engine-claude: #995500;
   --engine-codex: #00479e;
-  --engine-gemini: #7138ac;
+  --engine-gemini: #2f55c8;
 
   /* Ink for the card's two quiet actions. These colour a glyph and a label on
    * the card itself, so each needs 4.5:1 against it — a stricter test than the
@@ -194,7 +194,7 @@
      * same colour. */
     --engine-claude: #ffaf00;
     --engine-codex: #afd7ff;
-    --engine-gemini: #b58af6;
+    --engine-gemini: #5f87ff;
 
     /* grey27 verbatim: on a dark card the terminal's own fill works unchanged,
      * and both name colours clear 5:1 on it. */
