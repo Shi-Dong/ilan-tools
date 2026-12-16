@@ -43,6 +43,17 @@ def test_project_required(tmp_config: Path) -> None:
         GeminiBackend().build_command(None, effort="low", resume=False, session_id=None)
 
 
+def test_model_gemini_config_override(tmp_config: Path) -> None:
+    config.save({"gemini-project": "example-project", "model-gemini": "gemini-4-hydrogen"})
+    backend = GeminiBackend()
+    regular = Task(name="reg", prompt="hello", engine="gemini", maxed=False, reasoning="medium")
+    maxed = Task(name="mx", prompt="hello", engine="gemini", maxed=True, reasoning="medium")
+    cmd, _ = backend.build_command(regular.model_override, effort=regular.effort, resume=False, session_id=None)
+    assert cmd[cmd.index("--model") + 1] == "gemini-4-hydrogen-medium"
+    cmd_max, _ = backend.build_command(maxed.model_override, effort=maxed.effort, resume=False, session_id=None)
+    assert cmd_max[cmd_max.index("--model") + 1] == "gemini-4-carbon-medium"
+
+
 def test_failed_resume_preserves_cursor(tmp_workdir: Path) -> None:
     store = Store(tmp_workdir)
     task = Task(name="retry", engine="gemini", prompt="hello")

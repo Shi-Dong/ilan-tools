@@ -13,7 +13,7 @@ import ilan.config as cfg
 class TestDefaults:
     def test_default_keys(self) -> None:
         expected = {
-            "workdir", "model-claude", "model-codex",
+            "workdir", "model-claude", "model-codex", "model-gemini",
             "time-zone", "editor", "default-backend", "gemini-project",
             "api-key-mode", "api-key-claude", "api-key-codex",
             "github-token", "push-contact-for-web-app",
@@ -309,6 +309,27 @@ class TestModelIdValidation:
     ])
     def test_rejects_illegal_codex_values(self, value: str) -> None:
         assert not cfg.is_valid_model_id("model-codex", value)
+
+    @pytest.mark.parametrize("value", [
+        "gemini-4-neon",
+        "gemini-4-carbon",
+        "gemini-4-hydrogen",
+        "gemini-3.1-pro",
+    ])
+    def test_accepts_exact_gemini_ids(self, value: str) -> None:
+        assert cfg.is_valid_model_id("model-gemini", value)
+
+    @pytest.mark.parametrize("value", [
+        "neon",             # bare alias
+        "carbon",
+        "gemini",
+        "gemini-neon",      # no version digits
+        "gemini-4-",        # dangling separator
+        "claude-opus-5-5",  # wrong vendor for this key
+        "",
+    ])
+    def test_rejects_illegal_gemini_values(self, value: str) -> None:
+        assert not cfg.is_valid_model_id("model-gemini", value)
 
     def test_defaults_are_exact_model_ids(self) -> None:
         """Guards future edits: the shipped defaults must pass the guardrail."""

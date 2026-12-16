@@ -8,7 +8,6 @@ from uuid import UUID
 
 from ilan import config as cfg
 from ilan.backends.base import Backend, ParsedResult
-from ilan.models import NEON_MODEL
 
 
 def project_environment() -> dict[str, str]:
@@ -32,7 +31,8 @@ class GeminiBackend(Backend):
     replay_failed_turns = True
 
     def requested_model(self, model_override: str | None, effort: str) -> str:
-        return f"{model_override or NEON_MODEL}-{effort}"
+        base = model_override or str(cfg.load()["model-gemini"])
+        return f"{base}-{effort}"
 
     def encode_prompt(self, prompt: str) -> str:
         return json.dumps({"event": "user", "message": {"content": prompt}}) + "\n"
