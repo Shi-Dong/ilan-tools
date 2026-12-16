@@ -587,7 +587,7 @@ class TestTask:
         assert set(ENGINE_NAME_STYLE) == set(VALID_ENGINES)
         assert ENGINE_NAME_STYLE[ENGINE_CLAUDE] == "orange1"
         assert ENGINE_NAME_STYLE[ENGINE_CODEX] == "light_sky_blue1"
-        assert ENGINE_NAME_STYLE[ENGINE_GEMINI] == "medium_purple1"
+        assert ENGINE_NAME_STYLE[ENGINE_GEMINI] == "cornflower_blue"
         for engine, style in ENGINE_NAME_STYLE.items():
             color = Color.parse(style)
             assert color.type != ColorType.TRUECOLOR, (
