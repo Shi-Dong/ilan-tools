@@ -184,16 +184,21 @@ CANCEL_WINDOW_SECONDS = 120
 # conversation — switching back resumes the native session.
 ENGINE_CLAUDE = "claude"
 ENGINE_CODEX = "codex"
-VALID_ENGINES: tuple[str, ...] = (ENGINE_CLAUDE, ENGINE_CODEX)
+ENGINE_GEMINI = "gemini"
+VALID_ENGINES: tuple[str, ...] = (ENGINE_CLAUDE, ENGINE_CODEX, ENGINE_GEMINI)
 DEFAULT_ENGINE = ENGINE_CLAUDE
 
 # The instruction file each backend reads from the ilan workdir, which
 # ``ilan agent`` edits.
-AGENT_FILES: dict[str, str] = {ENGINE_CLAUDE: "CLAUDE.md", ENGINE_CODEX: "AGENTS.md"}
+AGENT_FILES: dict[str, str] = {
+    ENGINE_CLAUDE: "CLAUDE.md",
+    ENGINE_CODEX: "AGENTS.md",
+    ENGINE_GEMINI: "GEMINI.md",
+}
 
 
 def other_engine(engine: str) -> str:
-    """Return the engine to toggle to (the chain has exactly two backends)."""
+    """Return the engine to toggle to (legacy clients only know Claude and Codex)."""
     return ENGINE_CODEX if engine == ENGINE_CLAUDE else ENGINE_CLAUDE
 
 
@@ -202,6 +207,7 @@ def other_engine(engine: str) -> str:
 ENGINE_NAME_STYLE: dict[str, str] = {
     ENGINE_CLAUDE: "orange1",
     ENGINE_CODEX: "light_sky_blue1",
+    ENGINE_GEMINI: "#b58af6",
 }
 
 
@@ -226,8 +232,12 @@ class MaxModel:
     tag: str
 
 
+CARBON_MODEL = "gemini-4-carbon"
+NEON_MODEL = "gemini-4-neon"
+
 MAX_MODELS: dict[str, MaxModel] = {
     ENGINE_CLAUDE: MaxModel(FABLE_MODEL, "FABLE"),
+    ENGINE_GEMINI: MaxModel(CARBON_MODEL, "CARBON"),
     ENGINE_CODEX: MaxModel(ASTRA_MODEL, "ASTRA"),
 }
 
@@ -238,6 +248,7 @@ MAX_MODELS: dict[str, MaxModel] = {
 # no code writes ``model`` now, so bumping a max model above never touches it.
 _PINNED_MAX_MODELS: dict[str, frozenset[str]] = {
     ENGINE_CLAUDE: frozenset({"claude-fable-5", "claude-fable-5-1"}),
+    ENGINE_GEMINI: frozenset(),
     ENGINE_CODEX: frozenset({"gpt-6-astra"}),
 }
 
@@ -281,16 +292,21 @@ BTW_REASONING = "low"
 
 _BACKEND_EFFORTS: dict[str, dict[str, str]] = {
     ENGINE_CLAUDE: {"low": "low", "medium": "medium", "max": "max"},
+    ENGINE_GEMINI: {"low": "low", "medium": "medium", "max": "xhigh"},
     ENGINE_CODEX: {"low": "low", "medium": "medium", "max": "xhigh"},
 }
 
 
-def backend_effort(engine: str | None, level: str | None) -> str:
+def backend_effort(
+    engine: str | None, level: str | None, *, maxed: bool = False,
+) -> str:
     """The effort value *engine*'s CLI is given for reasoning *level*.
 
     An unknown level falls back to the default, and an absent or unknown
     engine answers the way the Claude backend would, as ``_max_model`` does.
     """
+    if engine == ENGINE_GEMINI and maxed and level == "max":
+        return "high"
     efforts = _BACKEND_EFFORTS.get(engine or DEFAULT_ENGINE, _BACKEND_EFFORTS[DEFAULT_ENGINE])
     return efforts.get(level or DEFAULT_REASONING, efforts[DEFAULT_REASONING])
 
@@ -519,6 +535,7 @@ class Task:
     # spawn time (from the task's ``reasoning`` level) and copied to
     # ``last_assistant_effort`` when the turn is reaped.
     spawn_effort: str | None = None
+    spawn_model: str | None = None
     # The effort behind the most recent assistant message. Kept separate from
     # ``spawn_effort`` so that, while a new turn is in flight, the cached
     # model/effort pair still describes the *previous* (visible) message.
@@ -605,7 +622,7 @@ class Task:
     @property
     def effort(self) -> str:
         """The effort flag value a spawn on the task's current backend gets."""
-        return backend_effort(self.engine, self.reasoning)
+        return backend_effort(self.engine, self.reasoning, maxed=self.maxed)
 
     def set_session_for(self, engine: str, session_id: str) -> None:
         """Record the native session id for *engine*."""
@@ -686,6 +703,7 @@ class Task:
             "reasoning": self.reasoning,
             "last_assistant_model": self.last_assistant_model,
             "spawn_effort": self.spawn_effort,
+            "spawn_model": self.spawn_model,
             "last_assistant_effort": self.last_assistant_effort,
             "spawn_budget": self.spawn_budget,
             "last_assistant_budget": self.last_assistant_budget,
@@ -744,6 +762,7 @@ class Task:
             ),
             last_assistant_model=d.get("last_assistant_model"),
             spawn_effort=d.get("spawn_effort"),
+            spawn_model=d.get("spawn_model"),
             last_assistant_effort=d.get("last_assistant_effort"),
             spawn_budget=d.get("spawn_budget"),
             last_assistant_budget=d.get("last_assistant_budget"),

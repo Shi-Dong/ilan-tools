@@ -317,7 +317,7 @@ class TestTask:
             "parent_name", "deleted_ancestors",
             "notes",
             "summary_one_liner", "bookmarks", "maxed", "reasoning", "last_assistant_model",
-            "spawn_effort", "last_assistant_effort",
+            "spawn_model", "spawn_effort", "last_assistant_effort",
             "spawn_budget", "last_assistant_budget", "last_assistant_cost_usd",
             "gist_id", "gist_url", "gist_synced_count", "gist_branch_point",
             "gist_branch_parent_name", "gist_parent_comment_url",

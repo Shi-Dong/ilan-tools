@@ -79,6 +79,17 @@ const answering = async (path) => {
   if (path === '/tasks/live-task') return json({ task: OPEN });
   return json({ ok: true });
 };
+const picker = bootApp();
+picker.setFetch(answering);
+picker.runAction('switch-backend', OPEN);
+await settle();
+check('backend menu labels the current engine',
+  JSON.stringify(labels(picker)) === '["claude (current)","codex","gemini"]');
+clickModal(picker, '[data-value="gemini"]', 'Gemini is selectable');
+await settle();
+const switched = picker.fetches.find(f => f.path.endsWith('/switch-backend'));
+check('switch sends the explicit engine', JSON.parse(switched?.opts.body || '{}').engine === 'gemini');
+
 s.setFetch(answering);
 s.showActions(OPEN);
 await settle();

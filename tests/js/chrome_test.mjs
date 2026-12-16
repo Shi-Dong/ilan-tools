@@ -54,7 +54,7 @@ for (const [view, render] of [
 
 const BARE = [
   'done', 'undone', 'undiscard',
-  'pin', 'unpin', 'max', 'unmax', 'switch-backend',
+  'pin', 'unpin', 'max', 'unmax',
 ];
 
 for (const choice of BARE) {

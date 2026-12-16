@@ -350,7 +350,7 @@ const RUNNING_STATUSES = new Set(['WORKING', 'SLEEPING']);
 // models.py. A task with no engine recorded predates the field and runs on the
 // default backend, which is Claude; an engine not listed here gets no class and
 // inherits the default text colour, the same fallback the CLI takes.
-const ENGINE_CLASS = { claude: 'engine-claude', codex: 'engine-codex' };
+const ENGINE_CLASS = { claude: 'engine-claude', codex: 'engine-codex', gemini: 'engine-gemini' };
 
 function engineClass(task) {
   return ENGINE_CLASS[task.engine || 'claude'] || '';
@@ -1578,7 +1578,7 @@ function showActions(task) {
 // differ; they never did.
 const BARE_POST_ACTIONS = new Set([
   'done', 'undone', 'undiscard',
-  'pin', 'unpin', 'max', 'unmax', 'switch-backend',
+  'pin', 'unpin', 'max', 'unmax',
 ]);
 
 async function runAction(choice, task) {
@@ -1624,6 +1624,18 @@ async function runAction(choice, task) {
       if (resp === null) return;
       if (!resp.ok) { toast(resp.data.error || 'Failed', true); return; }
       toast(`Sleeping for ${formatCompactDuration(seconds)}`);
+      back();
+      return;
+    }
+
+    case 'switch-backend': {
+      const engine = await askChoice('Select backend',
+        Object.entries(ENGINE_CLASS).map(([value, cls]) => ({
+          value, cls, label: value === task.engine ? value + ' (current)' : value,
+        })));
+      if (!engine || engine === task.engine) return;
+      const { ok, data } = await api.post(`/tasks/${t}/switch-backend`, { engine });
+      if (!ok) { toast(data.error || 'Failed', true); return; }
       back();
       return;
     }
@@ -1726,6 +1738,7 @@ function renderNew() {
           <option value="">Default</option>
           <option value="claude">claude</option>
           <option value="codex">codex</option>
+          <option value="gemini">gemini</option>
         </select>
         <label class="kv kv-plain">
           <span class="kv-k">Run on the max model</span>

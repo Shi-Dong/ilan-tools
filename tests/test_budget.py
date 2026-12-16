@@ -161,4 +161,5 @@ class TestCodexBudget:
 
 
 def test_unknown_engine_reports_unknown() -> None:
-    assert budget.detect("gemini") is None
+    assert budget.detect("unknown") is None
+    assert budget.detect("gemini") == "API"

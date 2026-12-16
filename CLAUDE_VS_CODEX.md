@@ -1,9 +1,11 @@
 # CLAUDE.md vs AGENTS.md — sharing project context across backends
 
-`ilan` runs each task on a pluggable **agent backend**: Claude Code (`claude -p`)
-or Codex (`codex exec`). A single task can even switch between the two
-(`ilan task switch-backend`). The two CLIs read their "project context" — the
-standing instructions you want the agent to follow — from **different files**:
+Gemini through Antigravity reads `GEMINI.md` in the server workdir.
+To share instructions across all three backends, link `GEMINI.md` to the same
+source as `AGENTS.md`. Check for an existing file before creating the link.
+Use `ilan agent --gemini` to edit it through the server.
+
+The rest of this guide compares the Claude Code and Codex conventions:
 
 | Backend      | File it reads        | Global file                |
 | ------------ | -------------------- | -------------------------- |

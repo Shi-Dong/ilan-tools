@@ -12,6 +12,7 @@ DEFAULTS: dict[str, str | int | bool] = {
     "time-zone": "US/Pacific",
     "editor": "emacs",
     "default-backend": "claude",
+    "gemini-project": "",
     "api-key-mode": False,
     "api-key-claude": "",
     "api-key-codex": "",
