@@ -178,8 +178,18 @@ def test_engine_colour_classes_are_defined_in_both_schemes():
         assert f".{name} {{" in css, f"{name} is used by app.js but not styled"
 
     # Once in :root (light) and once in the prefers-color-scheme: dark block.
-    for var in ("--engine-claude", "--engine-codex"):
+    for var in ("--engine-claude", "--engine-codex", "--engine-gemini"):
         assert css.count(f"{var}:") == 2, f"{var} is not defined for both schemes"
+
+    # Codex must always be lighter than Gemini regardless of colour scheme.
+    light, dark = _scheme_values(css)
+    for scheme, values in (("light", light), ("dark", dark)):
+        codex_lum = _contrast(values["--engine-codex"], "#000000")
+        gemini_lum = _contrast(values["--engine-gemini"], "#000000")
+        assert codex_lum > gemini_lum, (
+            f"{scheme}: --engine-codex ({values['--engine-codex']}) should be "
+            f"lighter than --engine-gemini ({values['--engine-gemini']})"
+        )
 
 
 def test_every_task_status_has_a_border_colour():
@@ -2367,7 +2377,8 @@ def test_cards_are_glass_lit_by_their_status_and_stay_readable():
     for scheme, values, glass, levels in (
         ("light", light, glass_light, levels_light), ("dark", dark, glass_dark, levels_dark),
     ):
-        on_card = {ink: values[ink] for ink in inks} | {f"the {lvl} reasoning level": c for lvl, c in levels.items()}
+        scheme_inks = inks + (("--engine-gemini",) if scheme == "light" else ())
+        on_card = {ink: values[ink] for ink in scheme_inks} | {f"the {lvl} reasoning level": c for lvl, c in levels.items()}
         in_box = {ink: values[ink] for ink in ("--text", "--text-dim", "--accent")}
         panes = _pane_surfaces(css, values, glass)
         boxed = {k: _over(glass["--glass-inset"], v) for k, v in panes.items()}
