@@ -14,7 +14,7 @@ class TestDefaults:
     def test_default_keys(self) -> None:
         expected = {
             "workdir", "model-claude", "model-codex",
-            "time-zone", "editor", "default-backend",
+            "time-zone", "editor", "default-backend", "gemini-project",
             "api-key-mode", "api-key-claude", "api-key-codex",
             "github-token", "push-contact",
             "dashboard-interval",

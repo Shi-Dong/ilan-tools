@@ -11,7 +11,7 @@ from pathlib import Path
 from ilan.models import (
     ALIAS_POOL,
     BURNABLE_PREFIX,
-    ENGINE_CODEX,
+    ENGINE_CLAUDE,
     LogEntry,
     Task,
     generate_task_hash,
@@ -207,6 +207,8 @@ class Store:
         fields inside the copied records are harmless; on APFS this is an
         O(1) clonefile.
 
+        Antigravity databases cannot be forked by filename either.
+
         For a **Codex** parent that filename fork is useless: codex sessions
         live at ``~/.codex/sessions/YYYY/MM/DD/rollout-<ts>-<uuid>.jsonl`` and
         are resolved by that ``rollout-*`` naming, so a copy to
@@ -226,7 +228,7 @@ class Store:
         awaiting_catchup = False
         child_engine = engine or parent.engine
 
-        if child_engine != parent.engine or parent.engine == ENGINE_CODEX:
+        if child_engine != parent.engine or parent.engine != ENGINE_CLAUDE:
             child_session_id = None
             child_session_log_path = None
             awaiting_catchup = True

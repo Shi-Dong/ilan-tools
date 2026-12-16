@@ -10,11 +10,9 @@ from pathlib import Path
 
 from ilan import budget
 from ilan import config as cfg
-from ilan.backends import Backend, ClaudeBackend, CodexBackend
+from ilan.backends import BACKENDS, Backend
 from ilan.models import (
     DEFAULT_ENGINE,
-    ENGINE_CLAUDE,
-    ENGINE_CODEX,
     Task,
     TaskStatus,
 )
@@ -223,8 +221,7 @@ class Runner:
     def __init__(self, store: Store, backends: dict[str, Backend] | None = None) -> None:
         self.store = store
         self._backends: dict[str, Backend] = backends or {
-            ENGINE_CLAUDE: ClaudeBackend(),
-            ENGINE_CODEX: CodexBackend(),
+            name: adapter() for name, adapter in BACKENDS.items()
         }
         self._procs: dict[str, subprocess.Popen] = {}
 
@@ -305,7 +302,7 @@ class Runner:
 
         self.store.append_log(task.name, "user", message)
 
-        if task.session_id:
+        if task.session_id and not task.awaiting_catchup:
             self._spawn(task, message, resume=True)
         else:
             task.cached_replies.append(message)
@@ -392,10 +389,7 @@ class Runner:
         """
         tmux_instr = _tmux_instruction(task.task_hash, task.name) if task.task_hash else ""
         full_prompt = prompt + tmux_instr + STATUS_SUFFIX
-        cmd, env = self._backend_for(task.engine).build_command(
-            task.model_override, effort=task.effort,
-            resume=resume, session_id=task.session_id
-        )
+        backend = self._backend_for(task.engine)
 
         out_path = self.store.output_path(task.name)
         prompt_path = self.store.prompt_path(task.name)
@@ -403,7 +397,11 @@ class Runner:
         workdir = cfg.get_workdir()
         workdir.mkdir(parents=True, exist_ok=True)
         try:
-            prompt_path.write_text(full_prompt)
+            cmd, env = backend.build_command(
+                task.model_override, effort=task.effort,
+                resume=resume, session_id=task.session_id,
+            )
+            prompt_path.write_text(backend.encode_prompt(full_prompt))
             with (
                 open(prompt_path) as in_f,
                 open(out_path, "w") as out_f,
@@ -418,7 +416,11 @@ class Runner:
                     stderr=err_f,
                     start_new_session=True,
                 )
-        except OSError:
+        except (OSError, ValueError) as exc:
+            try:
+                err_path.write_text(str(exc))
+            except OSError:
+                pass
             # Persist ERROR onto a pristine copy of the task: the in-memory
             # object may hold consumed prompt state (cleared cached_replies,
             # dropped session_id) that must not be saved for a spawn that
@@ -434,6 +436,7 @@ class Runner:
         # capture what this spawn was given (the task's reasoning level as
         # this backend spells it) for attribution at reap.
         task.spawn_effort = task.effort
+        task.spawn_model = backend.requested_model(task.model_override, task.effort)
         # Same for the paying account: resolve it from the credentials this
         # spawn just authenticated with, since a later credential config change
         # would affect the *next* spawn only.
@@ -535,6 +538,16 @@ class Runner:
 
         backend = self._backend_for(task.engine)
         result = backend.parse_output(out_path)
+        if backend.replay_failed_turns and (result is None or result.is_error):
+            # The native conversation may not have consumed this prompt.
+            # Replay it from the unified log on the next explicit retry.
+            task.awaiting_catchup = True
+            if result and result.result_text:
+                with self.store.stderr_path(task.name).open("a") as errors:
+                    errors.write(result.result_text + "\n")
+            task.set_status(TaskStatus.ERROR)
+            self.store.put_task(task)
+            return
         if result is None:
             task.set_status(TaskStatus.ERROR)
             self.store.put_task(task)
@@ -544,11 +557,17 @@ class Runner:
         # Kept turn-local (not read back from ``task.last_assistant_model``) so
         # a detection miss tags nothing rather than inheriting the prior turn's
         # model — which, after a backend switch, could be the other engine's.
-        turn_model: str | None = None
+        turn_model = task.spawn_model
+        if turn_model:
+            task.last_assistant_model = turn_model
         message_usage = None
         sid = result.session_id
+        log_path = self.find_session_log(sid, task.engine) if sid else None
+        if backend.replay_failed_turns and not log_path:
+            # Preserve the reply even if the native store disappeared or moved.
+            task.sessions.pop(task.engine, None)
+            task.session_id = task.session_log_path = None
         if sid:
-            log_path = self.find_session_log(sid, task.engine)
             if log_path:
                 task.session_id = sid
                 task.session_log_path = str(log_path)
@@ -558,7 +577,7 @@ class Runner:
                 # Cache the model that produced this turn's assistant message
                 # so ``ilan tail`` can show it without rescanning the session
                 # log on every request.
-                turn_model = backend.last_assistant_model(log_path)
+                turn_model = backend.last_assistant_model(log_path) or turn_model
                 if turn_model:
                     task.last_assistant_model = turn_model
                 # Codex's process output carries cumulative thread counters.
@@ -591,8 +610,7 @@ class Runner:
         # this turn alone. Backends that report no cost leave it ``None`` so
         # nothing is attributed rather than a misleading $0.00.
         turn_cost = result.cost_usd or None
-        if turn_cost:
-            task.last_assistant_cost_usd = turn_cost
+        task.last_assistant_cost_usd = turn_cost
 
         task.input_tokens += result.input_tokens
         task.output_tokens += result.output_tokens
@@ -628,8 +646,12 @@ class Runner:
         # catch that engine up on. Any pending catch-up was part of the prompt
         # this turn consumed, so it is only marked done here — after the turn
         # verifiably completed — never at prompt-build time.
-        task.log_cursors[task.engine] = len(self.store.read_logs(task.name))
-        task.awaiting_catchup = False
+        if backend.replay_failed_turns and not task.session_id:
+            task.log_cursors[task.engine] = 0
+            task.awaiting_catchup = True
+        else:
+            task.log_cursors[task.engine] = len(self.store.read_logs(task.name))
+            task.awaiting_catchup = False
         # Same rule for the branch notice: only spent once a turn has actually
         # read it, so a spawn that dies first still delivers it on the retry.
         task.awaiting_branch_notice = False

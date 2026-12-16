@@ -41,6 +41,17 @@ class Backend(ABC):
     these hooks.
     """
 
+    # Replay the unified log after a failed invocation or missing native session.
+    replay_failed_turns = False
+
+    def requested_model(self, model_override: str | None, effort: str) -> str | None:
+        """Fallback attribution for CLIs whose transcripts do not expose a model."""
+        return None
+
+    def encode_prompt(self, prompt: str) -> str:
+        """Serialize a prompt for the CLI's stdin."""
+        return prompt
+
     @abstractmethod
     def build_command(
         self,

@@ -16,7 +16,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from ilan.models import API, ENGINE_CLAUDE, ENGINE_CODEX
+from ilan.models import API, ENGINE_CLAUDE, ENGINE_CODEX, ENGINE_GEMINI
 
 # Env vars that override the stored OAuth login for each CLI. ANTHROPIC_AUTH_TOKEN
 # counts too: it is how a third-party gateway (via ANTHROPIC_BASE_URL) gets
@@ -139,6 +139,8 @@ def detect(engine: str, env: Mapping[str, str] | None = None) -> str | None:
     spawn_env = os.environ if env is None else env
     if engine == ENGINE_CLAUDE:
         return _claude_budget(spawn_env)
+    if engine == ENGINE_GEMINI:
+        return API
     if engine == ENGINE_CODEX:
         return _codex_budget(spawn_env)
     return None
