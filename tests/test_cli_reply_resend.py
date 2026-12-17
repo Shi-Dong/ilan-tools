@@ -273,6 +273,121 @@ def test_resend_abort_keeps_unread_task_unread_and_confirm_marks_read(
     assert reloaded is not None and reloaded.needs_review is False
 
 
+def test_resend_alias_reassigned_during_confirm_still_targets_original_task(
+    ilan_server: IlanServer,
+) -> None:
+    """Resolving the canonical name upfront prevents alias reassignment races."""
+    post_json(ilan_server, "/tasks", {"name": "task-a", "prompt": "Message for A"})
+    post_json(ilan_server, "/tasks", {"name": "task-b", "prompt": "Message for B"})
+    for task_name in ("task-a", "task-b"):
+        task = ilan_server.store.get_task(task_name)
+        assert task is not None
+        task.set_status(TaskStatus.AGENT_FINISHED)
+        ilan_server.store.put_task(task)
+    post_json(ilan_server, "/tasks/task-a/alias", {"alias": "aa"})
+    post_json(ilan_server, "/tasks/task-b/alias", {"alias": "bb"})
+
+    def _confirm_and_reassign(*args, **kwargs) -> bool:
+        post_json(ilan_server, "/tasks/task-a/alias", {"alias": "cc"})
+        post_json(ilan_server, "/tasks/task-b/alias", {"alias": "aa"})
+        return True
+
+    client = Client(port=ilan_server._test_port)
+    with (
+        patch("ilan.cli._client", return_value=client),
+        patch("ilan.cli.click.confirm", side_effect=_confirm_and_reassign),
+    ):
+        result = CliRunner().invoke(main, ["re", "aa", "-r"])
+    assert result.exit_code == 0, result.output
+
+    logs_a = [e.content for e in ilan_server.store.read_logs("task-a") if e.role == "user"]
+    logs_b = [e.content for e in ilan_server.store.read_logs("task-b") if e.role == "user"]
+    assert logs_a == ["Message for A", "Message for A"]
+    assert logs_b == ["Message for B"]
+
+
+@pytest.mark.parametrize("extra_flags", [[], ["-t", "30m"], ["--level", "max"]])
+def test_resend_loop_started_during_confirm_refuses_without_override(
+    ilan_server: IlanServer, extra_flags: list[str],
+) -> None:
+    """If a loop starts while sitting at [Y/n], -r refuses with -g and leaves the loop intact."""
+    post_json(ilan_server, "/tasks", {"name": "race-loop", "prompt": "Original prompt"})
+    task = ilan_server.store.get_task("race-loop")
+    assert task is not None
+    task.set_status(TaskStatus.AGENT_FINISHED)
+    orig_reasoning = task.reasoning
+    ilan_server.store.put_task(task)
+
+    confirm_calls = 0
+
+    def _confirm_and_start_loop(*args, **kwargs) -> bool:
+        nonlocal confirm_calls
+        confirm_calls += 1
+        post_json(
+            ilan_server,
+            "/tasks/race-loop/reply",
+            {"message": "Loop prompt", "every_seconds": 1800},
+        )
+        return True
+
+    client = Client(port=ilan_server._test_port)
+    with (
+        patch("ilan.cli._client", return_value=client),
+        patch("ilan.cli.click.confirm", side_effect=_confirm_and_start_loop),
+    ):
+        result = CliRunner().invoke(main, ["re", "race-loop", "-r", *extra_flags])
+    assert result.exit_code == 1
+    assert "looping" in result.output.lower()
+    assert "-g" in result.output
+    assert confirm_calls == 1
+
+    reloaded = ilan_server.store.get_task("race-loop")
+    assert reloaded is not None
+    assert reloaded.reply_every_seconds == 1800
+    assert reloaded.reply_every_message == "Loop prompt"
+    assert reloaded.reasoning == orig_reasoning
+
+
+@pytest.mark.parametrize("race_kind", ["loop", "done"])
+def test_resend_max_race_during_confirm_does_not_mutate_model(
+    ilan_server: IlanServer, race_kind: str,
+) -> None:
+    """If a task starts looping or closes during [Y/n], -r --max refuses without setting maxed."""
+    post_json(ilan_server, "/tasks", {"name": "race-max", "prompt": "Original prompt"})
+    task = ilan_server.store.get_task("race-max")
+    assert task is not None
+    task.set_status(TaskStatus.AGENT_FINISHED)
+    ilan_server.store.put_task(task)
+
+    def _confirm_and_race(*args, **kwargs) -> bool:
+        if race_kind == "loop":
+            post_json(
+                ilan_server,
+                "/tasks/race-max/reply",
+                {"message": "Loop prompt", "every_seconds": 1800},
+            )
+        else:
+            post_json(ilan_server, "/tasks/race-max/done")
+        return True
+
+    client = Client(port=ilan_server._test_port)
+    with (
+        patch("ilan.cli._client", return_value=client),
+        patch("ilan.cli.click.confirm", side_effect=_confirm_and_race),
+    ):
+        result = CliRunner().invoke(main, ["re", "race-max", "-r", "--max"])
+    assert result.exit_code == 1
+    if race_kind == "loop":
+        assert "looping" in result.output.lower()
+        assert "-g" in result.output
+    else:
+        assert "Task is DONE. Cannot reply." in result.output
+
+    reloaded = ilan_server.store.get_task("race-max")
+    assert reloaded is not None
+    assert reloaded.maxed is False
+
+
 def test_resend_works_with_level_and_every(tmp_config) -> None:
     client = _mock_client()
     with patch("ilan.cli._client", return_value=client):

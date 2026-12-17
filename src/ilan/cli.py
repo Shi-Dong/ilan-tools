@@ -1782,7 +1782,9 @@ def _edit_text_in_editor(
 
 # ── task reply ───────────────────────────────────────────────────────
 
-def _model_switch_needed(name: str, max_: bool) -> bool:
+def _model_switch_needed(
+    name: str, max_: bool, *, task: dict | None = None,
+) -> bool:
     """Return False when the task's model is already in the requested state.
 
     The server reports ``model`` as what the task's next spawn will run
@@ -1792,10 +1794,11 @@ def _model_switch_needed(name: str, max_: bool) -> bool:
     right against an older server that still stores a superseded or
     other-backend pin: ``--max`` moves such a task onto the current model.
     """
-    resp = _client().get_task(name)
-    if _check_error(resp):
-        raise SystemExit(1)
-    task = resp.get("task", {})
+    if task is None:
+        resp = _client().get_task(name)
+        if _check_error(resp):
+            raise SystemExit(1)
+        task = resp.get("task", {})
     model = task.get("model")
     return model != max_model_for(task.get("engine")) if max_ else model is not None
 
@@ -1833,10 +1836,30 @@ def _confirm_reply_every_override(resp: dict) -> None:
         raise SystemExit(1)
 
 
+def _reject_looping_resend(task_name: str) -> None:
+    """Refuse ``reply -r`` on a looping task and direct the user to ``-g``."""
+    console.print(
+        f"[red]Task {task_name} is looping. Use -g/--go to re-send its "
+        f"looping message.[/red]"
+    )
+    raise SystemExit(1)
+
+
+def _check_resend_task_state(task: dict) -> None:
+    """Reject closed or looping tasks before fetching logs, switching models, or resending."""
+    status = task.get("status")
+    if status in {"DONE", "DISCARDED"}:
+        console.print(f"[red]Task is {status}. Cannot reply.[/red]")
+        raise SystemExit(1)
+    if task.get("reply_every_seconds"):
+        _reject_looping_resend(task["name"])
+
+
 def _do_reply(
     name: str, message: str, max_: bool = False, unmax: bool = False,
     every_seconds: int | None = None, confirmation: str | None = None,
     level: str | None = None, expand_at_refs: bool = True,
+    reject_looping: bool = False,
 ) -> None:
     if expand_at_refs and _line_number_enabled():
         message = _expand_at_refs(message, cfg.load_last_tail(name))
@@ -1850,10 +1873,18 @@ def _do_reply(
     # warns and leaves the model untouched; the reply is still posted. If
     # the model is already in the requested state the switch is silently
     # skipped.
-    if max_ and _model_switch_needed(name, max_=True):
-        _do_max(name)
-    elif unmax and _model_switch_needed(name, max_=False):
-        _do_unmax(name)
+    if max_ or unmax:
+        switch_task: dict | None = None
+        if reject_looping:
+            fresh = _client().get_task(name)
+            if _check_error(fresh):
+                raise SystemExit(1)
+            switch_task = fresh["task"]
+            _check_resend_task_state(switch_task)
+        if max_ and _model_switch_needed(name, max_=True, task=switch_task):
+            _do_max(name)
+        elif unmax and _model_switch_needed(name, max_=False, task=switch_task):
+            _do_unmax(name)
     kwargs: dict = {}
     if every_seconds is not None:
         kwargs["every_seconds"] = every_seconds
@@ -1865,6 +1896,8 @@ def _do_reply(
     client = _client()
     resp = client.reply(name, message, **kwargs)
     if resp.get("confirm_reply_every"):
+        if reject_looping:
+            _reject_looping_resend(resp.get("name") or name)
         _confirm_reply_every_override(resp)
         resp = client.reply(name, message, override_reply_every=True, **kwargs)
     if _check_error(resp):
@@ -2122,14 +2155,14 @@ def _do_go_loop(name: str) -> None:
     )
 
 
-def _collect_resend_reply(name: str) -> str | None:
+def _collect_resend_reply(name: str) -> tuple[str, str] | None:
     """Fetch a task's last-sent human message and ask the user to confirm resending it.
 
     Refuses closed tasks, looping tasks (pointing the user to ``-g``), tasks
     with no previous user message, and messages shorter than the minimum reply
     length. Fetches logs with ``mark_read=False`` so previewing or aborting
-    does not clear an unread task's ``needs_review`` state. Returns ``None`` if
-    the user declines.
+    does not clear an unread task's ``needs_review`` state. Returns
+    ``(canonical_task_name, last_message)``, or ``None`` if the user declines.
     """
     client = _client()
     resp = client.get_task(name)
@@ -2137,16 +2170,7 @@ def _collect_resend_reply(name: str) -> str | None:
         raise SystemExit(1)
     task = resp["task"]
     task_name = task["name"]
-    status = task.get("status")
-    if status in {"DONE", "DISCARDED"}:
-        console.print(f"[red]Task is {status}. Cannot reply.[/red]")
-        raise SystemExit(1)
-    if task.get("reply_every_seconds"):
-        console.print(
-            f"[red]Task {task_name} is looping. Use -g/--go to re-send its "
-            f"looping message.[/red]"
-        )
-        raise SystemExit(1)
+    _check_resend_task_state(task)
     logs_resp = client.get_logs(task_name, mark_read=False)
     if _check_error(logs_resp):
         raise SystemExit(1)
@@ -2178,7 +2202,7 @@ def _collect_resend_reply(name: str) -> str | None:
     if not click.confirm("Do you wish to send it again?", default=True):
         console.print("[dim]Aborted.[/dim]")
         return None
-    return last_message
+    return task_name, last_message
 
 
 def _do_reply_command(
@@ -2277,13 +2301,14 @@ def _do_reply_command(
         if editor:
             message = _collect_editor_reply(name)
         elif resend:
-            message = _collect_resend_reply(name)
-            if message is None:
+            resolved = _collect_resend_reply(name)
+            if resolved is None:
                 return
+            name, message = resolved
         assert message is not None
         _do_reply(
             name, message, max_=max_, unmax=unmax, every_seconds=every_seconds,
-            level=level, expand_at_refs=not resend,
+            level=level, expand_at_refs=not resend, reject_looping=resend,
         )
 
 
