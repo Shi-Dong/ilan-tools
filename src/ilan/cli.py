@@ -1782,7 +1782,9 @@ def _edit_text_in_editor(
 
 # ── task reply ───────────────────────────────────────────────────────
 
-def _model_switch_needed(name: str, max_: bool) -> bool:
+def _model_switch_needed(
+    name: str, max_: bool, *, task: dict | None = None,
+) -> bool:
     """Return False when the task's model is already in the requested state.
 
     The server reports ``model`` as what the task's next spawn will run
@@ -1792,10 +1794,11 @@ def _model_switch_needed(name: str, max_: bool) -> bool:
     right against an older server that still stores a superseded or
     other-backend pin: ``--max`` moves such a task onto the current model.
     """
-    resp = _client().get_task(name)
-    if _check_error(resp):
-        raise SystemExit(1)
-    task = resp.get("task", {})
+    if task is None:
+        resp = _client().get_task(name)
+        if _check_error(resp):
+            raise SystemExit(1)
+        task = resp.get("task", {})
     model = task.get("model")
     return model != max_model_for(task.get("engine")) if max_ else model is not None
 
@@ -1833,12 +1836,32 @@ def _confirm_reply_every_override(resp: dict) -> None:
         raise SystemExit(1)
 
 
+def _reject_looping_resend(task_name: str) -> None:
+    """Refuse ``reply -r`` on a looping task and direct the user to ``-g``."""
+    console.print(
+        f"[red]Task {task_name} is looping. Use -g/--go to re-send its "
+        f"looping message.[/red]"
+    )
+    raise SystemExit(1)
+
+
+def _check_resend_task_state(task: dict) -> None:
+    """Reject closed or looping tasks before fetching logs, switching models, or resending."""
+    status = task.get("status")
+    if status in {"DONE", "DISCARDED"}:
+        console.print(f"[red]Task is {status}. Cannot reply.[/red]")
+        raise SystemExit(1)
+    if task.get("reply_every_seconds"):
+        _reject_looping_resend(task["name"])
+
+
 def _do_reply(
     name: str, message: str, max_: bool = False, unmax: bool = False,
     every_seconds: int | None = None, confirmation: str | None = None,
-    level: str | None = None,
+    level: str | None = None, expand_at_refs: bool = True,
+    reject_looping: bool = False,
 ) -> None:
-    if _line_number_enabled():
+    if expand_at_refs and _line_number_enabled():
         message = _expand_at_refs(message, cfg.load_last_tail(name))
     if len(message.strip()) < 3:
         console.print(
@@ -1850,10 +1873,18 @@ def _do_reply(
     # warns and leaves the model untouched; the reply is still posted. If
     # the model is already in the requested state the switch is silently
     # skipped.
-    if max_ and _model_switch_needed(name, max_=True):
-        _do_max(name)
-    elif unmax and _model_switch_needed(name, max_=False):
-        _do_unmax(name)
+    if max_ or unmax:
+        switch_task: dict | None = None
+        if reject_looping:
+            fresh = _client().get_task(name)
+            if _check_error(fresh):
+                raise SystemExit(1)
+            switch_task = fresh["task"]
+            _check_resend_task_state(switch_task)
+        if max_ and _model_switch_needed(name, max_=True, task=switch_task):
+            _do_max(name)
+        elif unmax and _model_switch_needed(name, max_=False, task=switch_task):
+            _do_unmax(name)
     kwargs: dict = {}
     if every_seconds is not None:
         kwargs["every_seconds"] = every_seconds
@@ -1865,6 +1896,8 @@ def _do_reply(
     client = _client()
     resp = client.reply(name, message, **kwargs)
     if resp.get("confirm_reply_every"):
+        if reject_looping:
+            _reject_looping_resend(resp.get("name") or name)
         _confirm_reply_every_override(resp)
         resp = client.reply(name, message, override_reply_every=True, **kwargs)
     if _check_error(resp):
@@ -1911,23 +1944,23 @@ def _print_reply_level(name: str, level: str, resp: dict) -> None:
 
 def _check_reply_model_flags(
     message: str | None, max_: bool, unmax: bool, editor: bool = False,
-    level: str | None = None,
+    level: str | None = None, resend: bool = False,
 ) -> None:
     """Validate the ``--max``/``--unmax``/``--level`` reply flags, exiting on misuse.
 
-    ``-e`` counts as a message: the text is written after this runs, but the
-    command is still a reply rather than the bare tail these flags reject.
+    ``-e`` and ``-r`` count as a message: the text is resolved after this runs,
+    but the command is still a reply rather than the bare tail these flags reject.
     """
     if max_ and unmax:
         console.print("[red]--max and --unmax cannot be used together.[/red]")
         raise SystemExit(1)
-    if (max_ or unmax) and message is None and not editor:
+    if (max_ or unmax) and message is None and not editor and not resend:
         console.print(
             "[red]--max/--unmax require a response message (to only switch "
             "the model, use ilan max / ilan unmax).[/red]"
         )
         raise SystemExit(1)
-    if level is not None and message is None and not editor:
+    if level is not None and message is None and not editor and not resend:
         console.print(
             "[red]--level requires a response message: it sets the level the "
             "agent answers it at (to only change the level, use ilan level).[/red]"
@@ -2122,11 +2155,61 @@ def _do_go_loop(name: str) -> None:
     )
 
 
+def _collect_resend_reply(name: str) -> tuple[str, str] | None:
+    """Fetch a task's last-sent human message and ask the user to confirm resending it.
+
+    Refuses closed tasks, looping tasks (pointing the user to ``-g``), tasks
+    with no previous user message, and messages shorter than the minimum reply
+    length. Fetches logs with ``mark_read=False`` so previewing or aborting
+    does not clear an unread task's ``needs_review`` state. Returns
+    ``(canonical_task_name, last_message)``, or ``None`` if the user declines.
+    """
+    client = _client()
+    resp = client.get_task(name)
+    if _check_error(resp):
+        raise SystemExit(1)
+    task = resp["task"]
+    task_name = task["name"]
+    _check_resend_task_state(task)
+    logs_resp = client.get_logs(task_name, mark_read=False)
+    if _check_error(logs_resp):
+        raise SystemExit(1)
+    entries = logs_resp.get("logs", [])
+    last_user = next(
+        (
+            e for e in reversed(entries)
+            if e.get("role") == "user"
+            and isinstance(e.get("content"), str)
+            and e["content"].strip()
+        ),
+        None,
+    )
+    if last_user is None:
+        console.print(
+            f"[red]Task {task_name} has no previous user message to re-send.[/red]"
+        )
+        raise SystemExit(1)
+    last_message = last_user["content"]
+    if len(last_message.strip()) < 3:
+        console.print(
+            "[red]Cannot re-send: the previous message must be at least 3 "
+            "characters after trimming whitespace.[/red]"
+        )
+        raise SystemExit(1)
+    console.print("Your previous message to the agent is:\n")
+    console.print(Text(last_message, style="italic bright_blue"))
+    console.print()
+    if not click.confirm("Do you wish to send it again?", default=True):
+        console.print("[dim]Aborted.[/dim]")
+        return None
+    return task_name, last_message
+
+
 def _do_reply_command(
     name: str, message: str | None, num: int | None, markdown: bool | None,
     line_number: bool | None, max_: bool, unmax: bool,
     every: str | None = None, editor: bool = False, update: bool = False,
-    level: str | None = None, go: bool = False,
+    level: str | None = None, go: bool = False, resend: bool = False,
 ) -> None:
     """Shared body of ``ilan task reply``, ``ilan reply`` and ``ilan re``."""
     number = parse_task_number(name)
@@ -2149,7 +2232,7 @@ def _do_reply_command(
         if (
             num is not None or markdown is not None or line_number is not None
             or max_ or unmax or every is not None or editor or update
-            or level is not None
+            or level is not None or resend
         ):
             console.print("[red]-g/--go cannot be combined with other reply flags.[/red]")
             raise SystemExit(1)
@@ -2167,23 +2250,32 @@ def _do_reply_command(
             raise SystemExit(1)
         if (
             editor or every is not None or max_ or unmax or level is not None
-            or markdown is not None or line_number is not None
+            or markdown is not None or line_number is not None or resend
         ):
             console.print(
                 "[red]-u only edits the looping prompt; it cannot be combined "
-                "with -e, -t, --max, --unmax, --level, --md/--no-md or "
+                "with -e, -r, -t, --max, --unmax, --level, --md/--no-md or "
                 "--line-number.[/red]"
             )
             raise SystemExit(1)
         _do_update_loop_prompt(name)
         return
+    if resend and message is not None:
+        console.print("[red]-r/--resend takes no message.[/red]")
+        raise SystemExit(1)
+    if resend and editor:
+        console.print("[red]-r/--resend cannot be combined with -e/--editor.[/red]")
+        raise SystemExit(1)
+    if resend and num is not None:
+        console.print("[red]-r/--resend cannot be combined with -n/--num.[/red]")
+        raise SystemExit(1)
     if editor and message is not None:
         console.print(
             "[red]-e takes no message: it opens your editor to write one.[/red]"
         )
         raise SystemExit(1)
-    _check_reply_model_flags(message, max_, unmax, editor, level)
-    if message is None and not editor:
+    _check_reply_model_flags(message, max_, unmax, editor, level, resend)
+    if message is None and not editor and not resend:
         if every is None:
             _do_tail(name, n=num, markdown=markdown, line_number=line_number)
             return
@@ -2203,15 +2295,20 @@ def _do_reply_command(
                 "used when a response message is provided.[/red]"
             )
             raise SystemExit(1)
-        # Parsed before the editor opens so a bad duration costs nothing
+        # Parsed before the editor/prompt opens so a bad duration costs nothing
         # more than a re-run.
         every_seconds = _parse_reply_every(every)
         if editor:
             message = _collect_editor_reply(name)
+        elif resend:
+            resolved = _collect_resend_reply(name)
+            if resolved is None:
+                return
+            name, message = resolved
         assert message is not None
         _do_reply(
             name, message, max_=max_, unmax=unmax, every_seconds=every_seconds,
-            level=level,
+            level=level, expand_at_refs=not resend, reject_looping=resend,
         )
 
 
@@ -2238,6 +2335,12 @@ _REPLY_GO_HELP = (
     "Re-send a looping task's saved message now. The next send is one current "
     "interval from now. Takes no argument or message and cannot be combined "
     "with other reply flags. Refused on tasks that are not looping."
+)
+
+_REPLY_RESEND_HELP = (
+    "Show your last-sent message to the task and ask for confirmation before "
+    "sending it again. Takes no message of its own; refused on looping tasks "
+    "(use -g instead)."
 )
 
 # Shared by `ilan task reply`, `ilan reply` and `ilan re`. Click rewraps each
@@ -2287,6 +2390,7 @@ Examples:
   ilan re fix-bug -t 30m                 looping task: now, then every 30m
   ilan re fix-bug -u                     looping task: edit its message
   ilan re fix-bug -g                     looping task: send now, keep interval
+  ilan re fix-bug -r                     confirm and re-send your last message
   ilan re fix-bug "Try again" --max      switch to the max model, then send
   ilan re fix-bug "Dig in" --level max   answer this, and what follows, at max
 """
@@ -2324,15 +2428,16 @@ Examples:
 @click.option("-u", "--update", "update", is_flag=True,
               help=_REPLY_UPDATE_HELP)
 @click.option("-g", "--go", "go", is_flag=True, help=_REPLY_GO_HELP)
+@click.option("-r", "--resend", "resend", is_flag=True, help=_REPLY_RESEND_HELP)
 def task_reply(
     name: str, message: str | None, num: int | None, markdown: bool | None,
     line_number: bool | None, max_: bool, unmax: bool, every: str | None,
-    editor: bool, update: bool, level: str | None, go: bool,
+    editor: bool, update: bool, level: str | None, go: bool, resend: bool,
 ) -> None:
     """Send a response to a task. If no message is given, show the tail instead."""
     _do_reply_command(
         name, message, num, markdown, line_number, max_, unmax, every, editor,
-        update, level.lower() if level else None, go,
+        update, level.lower() if level else None, go, resend,
     )
 
 

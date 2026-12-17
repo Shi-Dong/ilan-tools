@@ -1499,11 +1499,13 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
             })
 
         def handle_task_logs(self, name: str):
+            query = parse_qs(self.path.split("?", 1)[1] if "?" in self.path else "")
+            mark_read = query.get("mark_read", ["true"])[-1].lower() not in {"false", "0"}
             with self._ilan.lock:
                 task = self._get_task_or_404(name)
                 if task is None:
                     return
-                if task.needs_review:
+                if mark_read and task.needs_review:
                     task.needs_review = False
                     self._ilan.store.put_task(task)
                 entries = self._ilan.store.read_logs(task.name)

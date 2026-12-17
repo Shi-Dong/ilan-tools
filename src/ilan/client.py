@@ -216,7 +216,11 @@ class Client:
     def pin_task(self, name: str) -> dict:       return self.post(f"/tasks/{name}/pin")
     def unpin_task(self, name: str) -> dict:     return self.post(f"/tasks/{name}/unpin")
     def kill_task(self, name: str) -> dict:      return self.post(f"/tasks/{name}/kill")
-    def get_logs(self, name: str) -> dict:       return self.get(f"/tasks/{name}/logs")
+    def get_logs(self, name: str, *, mark_read: bool = True) -> dict:
+        path = f"/tasks/{name}/logs"
+        if not mark_read:
+            path += "?mark_read=false"
+        return self.get(path)
     def get_log_path(self, name: str) -> dict:   return self.get(f"/tasks/{name}/log-path")
     def get_tail(self, name: str) -> dict:       return self.get(f"/tasks/{name}/tail")
     def get_path(self, name: str) -> dict:       return self.get(f"/tasks/{name}/path")
