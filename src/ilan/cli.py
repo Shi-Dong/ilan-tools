@@ -1836,9 +1836,9 @@ def _confirm_reply_every_override(resp: dict) -> None:
 def _do_reply(
     name: str, message: str, max_: bool = False, unmax: bool = False,
     every_seconds: int | None = None, confirmation: str | None = None,
-    level: str | None = None,
+    level: str | None = None, expand_at_refs: bool = True,
 ) -> None:
-    if _line_number_enabled():
+    if expand_at_refs and _line_number_enabled():
         message = _expand_at_refs(message, cfg.load_last_tail(name))
     if len(message.strip()) < 3:
         console.print(
@@ -2125,8 +2125,11 @@ def _do_go_loop(name: str) -> None:
 def _collect_resend_reply(name: str) -> str | None:
     """Fetch a task's last-sent human message and ask the user to confirm resending it.
 
-    Refuses looping tasks (pointing the user to ``-g``) and tasks with no
-    previous user message. Returns ``None`` if the user declines.
+    Refuses closed tasks, looping tasks (pointing the user to ``-g``), tasks
+    with no previous user message, and messages shorter than the minimum reply
+    length. Fetches logs with ``mark_read=False`` so previewing or aborting
+    does not clear an unread task's ``needs_review`` state. Returns ``None`` if
+    the user declines.
     """
     client = _client()
     resp = client.get_task(name)
@@ -2134,18 +2137,27 @@ def _collect_resend_reply(name: str) -> str | None:
         raise SystemExit(1)
     task = resp["task"]
     task_name = task["name"]
+    status = task.get("status")
+    if status in {"DONE", "DISCARDED"}:
+        console.print(f"[red]Task is {status}. Cannot reply.[/red]")
+        raise SystemExit(1)
     if task.get("reply_every_seconds"):
         console.print(
             f"[red]Task {task_name} is looping. Use -g/--go to re-send its "
             f"looping message.[/red]"
         )
         raise SystemExit(1)
-    logs_resp = client.get_logs(task_name)
+    logs_resp = client.get_logs(task_name, mark_read=False)
     if _check_error(logs_resp):
         raise SystemExit(1)
     entries = logs_resp.get("logs", [])
     last_user = next(
-        (e for e in reversed(entries) if e.get("role") == "user" and e.get("content")),
+        (
+            e for e in reversed(entries)
+            if e.get("role") == "user"
+            and isinstance(e.get("content"), str)
+            and e["content"].strip()
+        ),
         None,
     )
     if last_user is None:
@@ -2154,6 +2166,12 @@ def _collect_resend_reply(name: str) -> str | None:
         )
         raise SystemExit(1)
     last_message = last_user["content"]
+    if len(last_message.strip()) < 3:
+        console.print(
+            "[red]Cannot re-send: the previous message must be at least 3 "
+            "characters after trimming whitespace.[/red]"
+        )
+        raise SystemExit(1)
     console.print("Your previous message to the agent is:\n")
     console.print(Text(last_message, style="italic bright_blue"))
     console.print()
@@ -2265,7 +2283,7 @@ def _do_reply_command(
         assert message is not None
         _do_reply(
             name, message, max_=max_, unmax=unmax, every_seconds=every_seconds,
-            level=level,
+            level=level, expand_at_refs=not resend,
         )
 
 
