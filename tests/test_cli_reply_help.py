@@ -26,6 +26,8 @@ _REPLY_FLAGS = [
     "-t, --every",
     "-e, --editor",
     "-u, --update",
+    "-g, --go",
+    "-r, --resend",
     "--level",
     "-h, --help",
 ]
@@ -121,7 +123,7 @@ class TestWhatTheHelpSays:
         out = _help(runner, [*prefix, "-h"])
         examples = out[out.index("Examples:"):].splitlines()[1:]
         commands = [line for line in examples if line.strip()]
-        assert len(commands) == 11
+        assert len(commands) == 12
         assert all(line.lstrip().startswith("ilan re fix-bug") for line in commands)
 
     @pytest.mark.parametrize("prefix", _REPLY_PREFIXES)
