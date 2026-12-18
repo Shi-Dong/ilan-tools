@@ -3693,7 +3693,7 @@ def task_todo(name: str) -> None:
     if _check_error(resp):
         raise SystemExit(1)
     color = "red" if resp["todo"] else "yellow"
-    console.print(Text(f"Task {resp.get('name', name)} summary is now {color}.", style=color))
+    console.print(Text(f"Task {resp.get('name', name)} summary is now {color}.", style="green"))
 
 
 @task_group.command("pin")
