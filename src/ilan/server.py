@@ -92,6 +92,7 @@ ROUTES: list[tuple[str, str, str]] = [
     ("POST",   r"^/tasks/([^/]+)/undone$",     "handle_task_undone"),
     ("POST",   r"^/tasks/([^/]+)/undiscard$",  "handle_task_undiscard"),
     ("POST",   r"^/tasks/([^/]+)/unread$",     "handle_task_unread"),
+    ("POST",   r"^/tasks/([^/]+)/todo$",       "handle_task_todo"),
     ("POST",   r"^/tasks/([^/]+)/pin$",        "handle_task_pin"),
     ("POST",   r"^/tasks/([^/]+)/unpin$",      "handle_task_unpin"),
     ("POST",   r"^/tasks/([^/]+)/reply$",      "handle_task_reply"),
@@ -665,6 +666,7 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                     "deleted_ancestors": t.deleted_ancestors,
                     "notes": t.notes,
                     "summary_one_liner": t.summary_one_liner,
+                    "todo": t.todo,
                     "maxed": t.maxed,
                     "reasoning": t.reasoning,
                     # The model the next spawn will be told to run instead of
@@ -887,6 +889,16 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                     task.pinned = pinned
                     self._ilan.store.put_task(task)
             self._json({"ok": True, "name": task.name, "pinned": pinned})
+
+        def handle_task_todo(self, name: str) -> None:
+            with self._ilan.lock:
+                task = self._get_task_or_404(name)
+                if task is None:
+                    return
+                task.todo = not task.todo
+                self._ilan.store.put_task(task)
+                result = {"ok": True, "name": task.name, "todo": task.todo}
+            self._json(result)
 
         def handle_task_pin(self, name: str):
             self._set_pinned(name, True)

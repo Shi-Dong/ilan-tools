@@ -262,7 +262,7 @@ def _build_status_cell(row: dict, show_one_liner: bool = True) -> Text:
         one_liner := (row.get("summary_one_liner") or "").strip()
     ):
         cell.append("\n")
-        cell.append(one_liner, style=ONE_LINER_STYLE)
+        cell.append(one_liner, style="red italic" if row.get("todo") else ONE_LINER_STYLE)
     return cell
 
 
