@@ -1264,7 +1264,7 @@ def _build_info_grid(row: dict) -> Table:
     # The status carries its own "(for 00h12m34s)" hint, as in the listings;
     # the one-line summary that normally sits under it has a field below.
     grid.add_row("Status", _build_status_cell(row, show_one_liner=False))
-    grid.add_row("Summary", _info_value(row.get("summary_one_liner"), ONE_LINER_STYLE))
+    grid.add_row("Summary", _info_value(row.get("summary_one_liner"), "red italic" if row.get("todo") else ONE_LINER_STYLE))
     grid.add_row("Notes", _info_value(row.get("notes"), NOTES_STYLE))
     grid.add_row("Created", _info_timestamp(row.get("created_at")))
     grid.add_row("Last Changed", _info_timestamp(row.get("status_changed_at")))
@@ -3685,6 +3685,17 @@ def _do_unpin(name: str) -> None:
     console.print(f"[green]Task [bold]{task_name}[/bold] unpinned.[/green]")
 
 
+@task_group.command("todo")
+@click.argument("name", shell_complete=_complete_task_names)
+def task_todo(name: str) -> None:
+    """Toggle a task's one-line summary between red and yellow."""
+    resp = _client().todo_task(name)
+    if _check_error(resp):
+        raise SystemExit(1)
+    color = "red" if resp["todo"] else "yellow"
+    console.print(Text(f"Task {resp.get('name', name)} summary is now {color}.", style=color))
+
+
 @task_group.command("pin")
 @click.argument("name", shell_complete=_complete_task_names)
 def task_pin(name: str) -> None:
@@ -3860,6 +3871,7 @@ for _shortcut_name, _shortcut_summary in {
     "unread": "Mark tasks as unread.",
     "pin": "Pin a task to the top of listings.",
     "unpin": "Unpin a task.",
+    "todo": "Toggle a task summary between red and yellow.",
     "max": "Use a task's max model.",
     "unmax": "Use a task's default model.",
     "level": "Set a task's reasoning level.",
