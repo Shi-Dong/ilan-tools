@@ -875,6 +875,30 @@ class TestOneLinerWarning:
         _maybe_warn_one_liner_unconfigured(client)
         assert buf.getvalue() == ""
 
+    @pytest.mark.parametrize(
+        "server_cfg",
+        [
+            {"api-key-codex": "", "summary-api-url": "https://llm.example.com/v1"},
+            {"api-key-codex": "", "summary-api-key": "secret-token"},
+        ],
+    )
+    def test_no_warning_when_custom_summary_backend_configured(
+        self, tmp_config, monkeypatch: pytest.MonkeyPatch, server_cfg: dict[str, str],
+    ) -> None:
+        import ilan.cli as cli_mod
+        import ilan.config as cfg_mod
+
+        cfg_mod.save({**cfg_mod.DEFAULTS, "one-line-summary": True})
+
+        console_, buf = self._capture()
+        monkeypatch.setattr(cli_mod, "console", console_)
+
+        client = _make_client()
+        client.get_config.return_value = {"config": server_cfg}
+
+        _maybe_warn_one_liner_unconfigured(client)
+        assert buf.getvalue() == ""
+
     def test_no_warning_when_one_liner_disabled(
         self, tmp_config, monkeypatch: pytest.MonkeyPatch,
     ) -> None:

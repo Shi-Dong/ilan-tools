@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
+from urllib.parse import urlparse
 
 
 DEFAULTS: dict[str, str | int | bool] = {
@@ -17,6 +18,10 @@ DEFAULTS: dict[str, str | int | bool] = {
     "api-key-mode": False,
     "api-key-claude": "",
     "api-key-codex": "",
+    "summary-api-url": "",
+    "summary-model": "",
+    "summary-api-key": "",
+    "summary-reasoning-effort": "",
     "github-token": "",
     # Who a push service may contact about this server's Web Push traffic
     # (the VAPID subject). Apple accepts only a mailto: with a dotted host.
@@ -64,13 +69,22 @@ def is_valid_model_id(key: str, value: str) -> bool:
         return False
     return any(ch.isdigit() for ch in value)
 
+def is_valid_http_url(value: str) -> bool:
+    """Whether *value* is an ``http://`` or ``https://`` URL with a host."""
+    stripped = value.strip()
+    if not stripped or any(ch.isspace() for ch in stripped):
+        return False
+    parsed = urlparse(stripped)
+    return parsed.scheme in {"http", "https"} and bool(parsed.netloc)
+
+
 INT_KEYS = {"dashboard-interval"}
 BOOL_KEYS = {"api-key-mode", "line-number", "markdown", "one-line-summary"}
 
 # Values that should never be printed in full by `ilan config show`.
 # ``ilan config show`` renders these as ``**<last-5-chars>`` so the user can
 # confirm a key is set (and which one) without leaking it to the terminal.
-SECRET_KEYS = {"api-key-claude", "api-key-codex", "github-token"}
+SECRET_KEYS = {"api-key-claude", "api-key-codex", "github-token", "summary-api-key"}
 
 # Keys whose effect is purely on the CLI running on the user's machine
 # (rendering, input rewriting, etc.).  ``ilan config set`` writes these to

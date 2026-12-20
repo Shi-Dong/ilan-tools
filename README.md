@@ -180,7 +180,11 @@ Settings live in `~/.config/ilan/config.json`. Most are **server-side** and appl
 | `model-codex` | `gpt-6.2-sol` | Exact model id for Codex tasks. |
 | `api-key-mode` | `false` | `true` bills agents to the API keys below; `false` uses each CLI's own login. |
 | `api-key-claude` | *(empty)* | Anthropic key used while `api-key-mode` is on. |
-| `api-key-codex` | *(empty)* | OpenAI key used while `api-key-mode` is on. When set, it also produces the one-line summaries. |
+| `api-key-codex` | *(empty)* | OpenAI key used while `api-key-mode` is on. When set, it also produces the one-line summaries (unless `summary-api-url` is configured). |
+| `summary-api-url` | *(empty)* | Optional OpenAI-compatible base or `/chat/completions` URL for one-line summaries. When empty, uses OpenAI's API. |
+| `summary-model` | *(empty)* | Optional model ID for one-line summaries. Defaults to `gpt-6-luna`. |
+| `summary-api-key` | *(empty)* | Optional Bearer API key for one-line summaries (masked in `ilan config show`). Used instead of `api-key-codex`, and required when a custom `summary-api-url` needs auth. |
+| `summary-reasoning-effort` | *(empty)* | Optional `reasoning_effort` value sent with one-line summary requests (e.g. `low`). Defaults to `none` for OpenAI's `gpt-6-luna` and omitted for custom endpoints/models. |
 | `github-token` | *(empty)* | Token with the `gist` scope. Setting it turns on Gist mirroring. |
 | `time-zone` | `US/Pacific` | Time zone for timestamps. Friendly aliases such as `tokyo` or `london` work. |
 | `editor` | `emacs` | Editor used by `ilan log`, `ilan notes -e`, and `ilan reply -e`/`-u`. May include arguments, e.g. `emacs -nw`. |

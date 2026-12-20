@@ -380,6 +380,49 @@ class TestConfig:
         assert "error" in resp
         assert "effort" not in _get(ilan_server, "/config")["config"]
 
+    def test_set_config_summary_api_url_accepts_http_and_empty(
+        self, ilan_server: IlanServer,
+    ) -> None:
+        resp = _post(
+            ilan_server,
+            "/config/set",
+            {"key": "summary-api-url", "value": "  https://llm.example.com/v1  "},
+        )
+        assert resp.get("ok") is True
+        assert resp["value"] == "https://llm.example.com/v1"
+
+        clear = _post(
+            ilan_server,
+            "/config/set",
+            {"key": "summary-api-url", "value": ""},
+        )
+        assert clear.get("ok") is True
+        assert clear["value"] == ""
+
+    @pytest.mark.parametrize("bad_url", ["not-a-url", "file:///etc/passwd", "ftp://host/v1"])
+    def test_set_config_summary_api_url_rejects_invalid_url(
+        self, ilan_server: IlanServer, bad_url: str,
+    ) -> None:
+        resp = _post(
+            ilan_server,
+            "/config/set",
+            {"key": "summary-api-url", "value": bad_url},
+        )
+        assert "error" in resp
+        assert _get(ilan_server, "/config")["config"]["summary-api-url"] == ""
+
+    def test_set_config_summary_keys_strip_whitespace(
+        self, ilan_server: IlanServer,
+    ) -> None:
+        for key, raw, expected in (
+            ("summary-model", "  custom-model  ", "custom-model"),
+            ("summary-api-key", "  secret-12345  ", "secret-12345"),
+            ("summary-reasoning-effort", "  low  ", "low"),
+        ):
+            resp = _post(ilan_server, "/config/set", {"key": key, "value": raw})
+            assert resp.get("ok") is True
+            assert resp["value"] == expected
+
 
 # ── Tasks CRUD ──────────────────────────────────────────────────────────
 

@@ -109,6 +109,15 @@ class TestConfigShowMasks:
         assert "sk-openai-XYZ12" not in result.output
         assert "**XYZ12" in result.output
 
+    def test_summary_api_key_is_masked(
+        self, runner: CliRunner, tmp_config, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        _patch_client(monkeypatch, {"summary-api-key": "tok-custom-ABC99"})
+        result = runner.invoke(main, ["config", "show"])
+        assert result.exit_code == 0
+        assert "tok-custom-ABC99" not in result.output
+        assert "**ABC99" in result.output
+
     def test_empty_secret_shows_empty_value(
         self, runner: CliRunner, tmp_config, monkeypatch: pytest.MonkeyPatch,
     ) -> None:

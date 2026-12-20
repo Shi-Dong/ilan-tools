@@ -169,6 +169,103 @@ class TestGenerateOneLiner:
         assert "[truncated]" in body["messages"][1]["content"]
 
 
+class TestCustomSummaryEndpoint:
+    """Configurable OpenAI-compatible endpoint for one-line summaries."""
+
+    @pytest.mark.parametrize(
+        ("configured_url", "expected_url"),
+        [
+            ("https://llm.example.com/v1", "https://llm.example.com/v1/chat/completions"),
+            ("https://llm.example.com/v1/", "https://llm.example.com/v1/chat/completions"),
+            (
+                "https://llm.example.com/v1/chat/completions",
+                "https://llm.example.com/v1/chat/completions",
+            ),
+            (
+                "https://llm.example.com/v1/chat/completions/",
+                "https://llm.example.com/v1/chat/completions",
+            ),
+        ],
+    )
+    def test_custom_url_and_model_and_key_and_effort(
+        self, tmp_config: Path, configured_url: str, expected_url: str,
+    ) -> None:
+        cfg_mod.save({
+            **cfg_mod.DEFAULTS,
+            "api-key-codex": "sk-openai-should-not-be-sent",
+            "summary-api-url": configured_url,
+            "summary-model": "custom-model",
+            "summary-api-key": "custom-secret-token",
+            "summary-reasoning-effort": "low",
+        })
+        with patch(
+            "urllib.request.urlopen",
+            return_value=_mock_response("Patched the summary backend."),
+        ) as mock_open, patch("subprocess.run") as mock_cli:
+            result = oneliner.generate_one_liner("u", "a")
+        assert result == "Patched the summary backend."
+        mock_cli.assert_not_called()
+        req = mock_open.call_args[0][0]
+        assert req.full_url == expected_url
+        assert req.get_header("Authorization") == "Bearer custom-secret-token"
+        body = json.loads(req.data.decode())
+        assert body["model"] == "custom-model"
+        assert body["max_completion_tokens"] == oneliner._CUSTOM_MAX_OUTPUT_TOKENS
+        assert body["reasoning_effort"] == "low"
+
+    def test_custom_url_never_forwards_codex_api_key(self, tmp_config: Path) -> None:
+        """Unauthenticated custom endpoints must not receive OpenAI credentials."""
+        cfg_mod.save({
+            **cfg_mod.DEFAULTS,
+            "api-key-codex": "sk-openai-private",
+            "summary-api-url": "http://127.0.0.1:8000/v1",
+            "summary-model": "local-model",
+            "summary-api-key": "",
+        })
+        with patch(
+            "urllib.request.urlopen", return_value=_mock_response("Ran locally."),
+        ) as mock_open, patch("subprocess.run") as mock_cli:
+            result = oneliner.generate_one_liner("u", "a")
+        assert result == "Ran locally."
+        mock_cli.assert_not_called()
+        req = mock_open.call_args[0][0]
+        assert req.full_url == "http://127.0.0.1:8000/v1/chat/completions"
+        assert req.get_header("Authorization") is None
+        body = json.loads(req.data.decode())
+        assert body["model"] == "local-model"
+        assert "reasoning_effort" not in body
+        assert body["max_completion_tokens"] == oneliner._CUSTOM_MAX_OUTPUT_TOKENS
+
+    def test_dedicated_summary_key_on_default_openai_endpoint(self, tmp_config: Path) -> None:
+        cfg_mod.save({
+            **cfg_mod.DEFAULTS,
+            "api-key-codex": "",
+            "summary-api-key": "sk-dedicated-summary",
+        })
+        with patch(
+            "urllib.request.urlopen", return_value=_mock_response("Summarised."),
+        ) as mock_open, patch("subprocess.run") as mock_cli:
+            result = oneliner.generate_one_liner("u", "a")
+        assert result == "Summarised."
+        mock_cli.assert_not_called()
+        req = mock_open.call_args[0][0]
+        assert req.full_url == oneliner.OPENAI_API_URL
+        assert req.get_header("Authorization") == "Bearer sk-dedicated-summary"
+        body = json.loads(req.data.decode())
+        assert body["model"] == oneliner.ONELINER_MODEL
+        assert body["max_completion_tokens"] == oneliner._MAX_OUTPUT_TOKENS
+        assert body["reasoning_effort"] == oneliner._REASONING_EFFORT
+
+    def test_invalid_url_scheme_returns_none_without_opening(self, tmp_config: Path) -> None:
+        cfg_mod.save({
+            **cfg_mod.DEFAULTS,
+            "summary-api-url": "file:///etc/passwd",
+        })
+        with patch("urllib.request.urlopen") as mock_open:
+            assert oneliner.generate_one_liner("u", "a") is None
+        mock_open.assert_not_called()
+
+
 class TestCodexCliFallback:
     """Without an api-key-codex, generation falls back to the local `codex` CLI."""
 

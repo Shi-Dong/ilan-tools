@@ -619,6 +619,19 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                     400,
                 )
                 return
+            if key == "summary-api-url":
+                cleaned_url = str(value).strip()
+                if cleaned_url and not cfg.is_valid_http_url(cleaned_url):
+                    self._json(
+                        {"error": "Expected an http:// or https:// URL for "
+                                  "summary-api-url (or an empty string to use "
+                                  "the default OpenAI endpoint)."},
+                        400,
+                    )
+                    return
+                value = cleaned_url
+            elif key in {"summary-model", "summary-api-key", "summary-reasoning-effort"}:
+                value = str(value).strip()
             conf = cfg.load()
             if key in cfg.INT_KEYS:
                 conf[key] = int(value)

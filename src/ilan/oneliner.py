@@ -7,12 +7,16 @@ the summary on its own thread, off the server lock, because generating one
 is a model call that can take several seconds.
 
 The summary is produced by sending the last user message + the new
-assistant message to OpenAI's GPT-6 Luna. The backend depends
-on the ``api-key-codex`` config:
+assistant message to an OpenAI-compatible Chat Completions endpoint (OpenAI's
+GPT-6 Luna by default). The backend depends on server config:
 
-* When ``api-key-codex`` is set, the summary is produced by a direct HTTPS call
-  to OpenAI's Chat Completions API (pay-per-token).
-* When ``api-key-codex`` is empty, we fall back to the local ``codex`` CLI in
+* When ``summary-api-url`` is set, the summary is produced by an HTTP call to
+  that OpenAI-compatible endpoint (using ``summary-model`` and optional
+  ``summary-api-key`` / ``summary-reasoning-effort``). ``api-key-codex`` is
+  never forwarded to a custom URL.
+* Otherwise, when ``summary-api-key`` or ``api-key-codex`` is set, the summary
+  is produced by a direct HTTPS call to OpenAI's Chat Completions API.
+* When none of those are set, we fall back to the local ``codex`` CLI in
   non-interactive mode (``codex exec``), which authenticates with the machine's
   ``codex login`` session. This needs ``codex`` on ``PATH`` and a
   logged-in session.
@@ -55,6 +59,9 @@ _REASONING_EFFORT = "none"
 _MAX_WORDS = 20
 _MAX_INPUT_CHARS = 4000  # truncate very long messages before sending
 _MAX_OUTPUT_TOKENS = 200
+# Custom OpenAI-compatible models may think before emitting content; 200
+# tokens is easily exhausted inside reasoning, leaving ``content`` empty.
+_CUSTOM_MAX_OUTPUT_TOKENS = 2048
 _REQUEST_TIMEOUT_SECONDS = 30
 # The CLI cold-starts a Node process, so it needs a longer leash than the
 # raw HTTP call.
@@ -93,27 +100,52 @@ def _trim_to_words(text: str, max_words: int = _MAX_WORDS) -> str:
     return " ".join(words[:max_words]).rstrip(",;:") + "…"
 
 
-def _call_luna(api_key: str, prompt: str) -> str:
-    """POST the prompt to OpenAI's Chat Completions API and return the text."""
-    body = json.dumps({
-        "model": ONELINER_MODEL,
+def _resolve_summary_url(raw_url: str) -> str:
+    """Resolve a base URL or full Chat Completions URL to an endpoint URL."""
+    cleaned = raw_url.strip().rstrip("/")
+    if not cleaned:
+        return OPENAI_API_URL
+    if not cfg.is_valid_http_url(cleaned):
+        raise ValueError(f"Invalid summary-api-url: {raw_url!r}")
+    if cleaned.endswith("/chat/completions"):
+        return cleaned
+    return f"{cleaned}/chat/completions"
+
+
+def _call_luna(
+    api_key: str,
+    prompt: str,
+    *,
+    api_url: str = OPENAI_API_URL,
+    model: str = ONELINER_MODEL,
+    max_completion_tokens: int = _MAX_OUTPUT_TOKENS,
+    reasoning_effort: str | None = _REASONING_EFFORT,
+) -> str:
+    """POST the prompt to an OpenAI-compatible Chat Completions API and return the text."""
+    if not cfg.is_valid_http_url(api_url):
+        raise ValueError(f"Invalid summary API URL: {api_url!r}")
+    payload_body: dict[str, object] = {
+        "model": model,
         # Luna rejects the legacy ``max_tokens`` parameter outright.
-        "max_completion_tokens": _MAX_OUTPUT_TOKENS,
-        "reasoning_effort": _REASONING_EFFORT,
+        "max_completion_tokens": max_completion_tokens,
         "messages": [
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": prompt},
         ],
-    }).encode()
+    }
+    if reasoning_effort:
+        payload_body["reasoning_effort"] = reasoning_effort
+    body = json.dumps(payload_body).encode()
+
+    headers = {"Content-Type": "application/json"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
 
     req = urllib.request.Request(
-        OPENAI_API_URL,
+        api_url,
         data=body,
         method="POST",
-        headers={
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {api_key}",
-        },
+        headers=headers,
     )
     with urllib.request.urlopen(req, timeout=_REQUEST_TIMEOUT_SECONDS) as resp:
         payload = json.loads(resp.read().decode())
@@ -183,19 +215,48 @@ def _call_codex_cli(prompt: str) -> str:
 def generate_one_liner(last_user: str, last_assistant: str) -> str | None:
     """Produce a one-line summary, or ``None`` if it cannot be generated.
 
-    Picks the backend by config: a non-empty ``api-key-codex`` uses OpenAI's
-    Chat Completions API, otherwise it falls back to the local ``codex`` CLI.
-    Returns ``None`` when the assistant text is empty or whichever backend
-    fails. Never raises — a failure here must not break the reaper's
-    reap path.
+    Picks the backend by config: a configured ``summary-api-url`` calls that
+    OpenAI-compatible endpoint directly (using ``summary-model`` and optional
+    ``summary-api-key`` / ``summary-reasoning-effort``, never forwarding
+    ``api-key-codex``). Otherwise a non-empty ``summary-api-key`` or
+    ``api-key-codex`` uses OpenAI's Chat Completions API, and if neither is set
+    it falls back to the local ``codex`` CLI. Returns ``None`` when the
+    assistant text is empty or whichever backend fails. Never raises — a
+    failure here must not break the reaper's reap path.
     """
     if not last_assistant.strip():
         return None
-    api_key = str(cfg.load().get("api-key-codex", "")).strip()
+    conf = cfg.load()
+    custom_url = str(conf.get("summary-api-url", "")).strip()
+    custom_model = str(conf.get("summary-model", "")).strip()
+    summary_api_key = str(conf.get("summary-api-key", "")).strip()
+    custom_effort = str(conf.get("summary-reasoning-effort", "")).strip()
+    codex_api_key = str(conf.get("api-key-codex", "")).strip()
+
+    # Never forward OpenAI's api-key-codex to a custom third-party URL.
+    api_key = summary_api_key if custom_url else (summary_api_key or codex_api_key)
+    use_http = bool(custom_url or api_key)
 
     prompt = _build_user_prompt(last_user, last_assistant)
     try:
-        text = _call_luna(api_key, prompt) if api_key else _call_codex_cli(prompt)
+        if use_http:
+            is_custom = bool(custom_url or custom_model)
+            api_url = _resolve_summary_url(custom_url)
+            model = custom_model or ONELINER_MODEL
+            max_tokens = _CUSTOM_MAX_OUTPUT_TOKENS if is_custom else _MAX_OUTPUT_TOKENS
+            effort: str | None = (
+                custom_effort or (None if is_custom else _REASONING_EFFORT)
+            )
+            text = _call_luna(
+                api_key,
+                prompt,
+                api_url=api_url,
+                model=model,
+                max_completion_tokens=max_tokens,
+                reasoning_effort=effort,
+            )
+        else:
+            text = _call_codex_cli(prompt)
     except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ValueError):
         return None
     except (OSError, subprocess.SubprocessError):

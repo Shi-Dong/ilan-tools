@@ -847,14 +847,19 @@ _ONE_LINER_NO_API_KEY_WARNING = (
 
 
 def _maybe_warn_one_liner_unconfigured(client: Client) -> None:
-    """Print a one-time note if one-line-summary is on but server has no api-key-codex."""
+    """Print a one-time note if one-line-summary is on but server has no HTTP summary backend."""
     if not _one_liner_enabled():
         return
     try:
         server_cfg = client.get_config().get("config", {})
     except Exception:
         return
-    if not str(server_cfg.get("api-key-codex", "")).strip():
+    has_http_backend = bool(
+        str(server_cfg.get("api-key-codex", "")).strip()
+        or str(server_cfg.get("summary-api-url", "")).strip()
+        or str(server_cfg.get("summary-api-key", "")).strip()
+    )
+    if not has_http_backend:
         console.print(_ONE_LINER_NO_API_KEY_WARNING)
 
 

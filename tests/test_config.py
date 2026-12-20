@@ -16,6 +16,8 @@ class TestDefaults:
             "workdir", "model-claude", "model-codex", "model-gemini",
             "time-zone", "editor", "default-backend", "gemini-project",
             "api-key-mode", "api-key-claude", "api-key-codex",
+            "summary-api-url", "summary-model", "summary-api-key",
+            "summary-reasoning-effort",
             "github-token", "push-contact-for-web-app",
             "dashboard-interval",
             "line-number", "markdown", "one-line-summary",
@@ -24,7 +26,7 @@ class TestDefaults:
 
     def test_secret_keys(self) -> None:
         assert {
-            "api-key-claude", "api-key-codex", "github-token"
+            "api-key-claude", "api-key-codex", "github-token", "summary-api-key",
         } == cfg.SECRET_KEYS
         assert cfg.SECRET_KEYS <= cfg.VALID_KEYS
 
@@ -73,6 +75,46 @@ class TestDefaults:
 
     def test_one_line_summary_default_true(self) -> None:
         assert cfg.DEFAULTS["one-line-summary"] is True
+
+    def test_summary_endpoint_defaults_empty_and_server_side(self) -> None:
+        for key in (
+            "summary-api-url",
+            "summary-model",
+            "summary-api-key",
+            "summary-reasoning-effort",
+        ):
+            assert cfg.DEFAULTS[key] == ""
+            assert key not in cfg.CLIENT_SIDE_KEYS
+        assert "summary-api-key" in cfg.SECRET_KEYS
+
+
+class TestIsValidHttpUrl:
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "https://api.example.com/v1",
+            "https://api.example.com/v1/chat/completions",
+            "http://127.0.0.1:8000/v1",
+            "  https://api.example.com/v1  ",
+        ],
+    )
+    def test_valid_urls(self, url: str) -> None:
+        assert cfg.is_valid_http_url(url) is True
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "",
+            "   ",
+            "not-a-url",
+            "file:///etc/passwd",
+            "ftp://example.com/v1",
+            "https://",
+            "https://example.com/v1 extra",
+        ],
+    )
+    def test_invalid_urls(self, url: str) -> None:
+        assert cfg.is_valid_http_url(url) is False
 
 
 class TestParseBool:

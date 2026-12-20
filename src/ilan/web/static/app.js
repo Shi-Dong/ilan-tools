@@ -1773,7 +1773,7 @@ function renderNew() {
 // Editing these from a phone would break the very session doing the editing,
 // or leak a secret onto a screen in public. They stay read-only here; the CLI
 // still sets them.
-const CONFIG_READONLY = new Set(['workdir', 'github-token', 'api-key-claude', 'api-key-codex']);
+const CONFIG_READONLY = new Set(['workdir', 'github-token', 'api-key-claude', 'api-key-codex', 'summary-api-key']);
 
 // How long the app waits for a restarted server to come back: forty looks,
 // half a second apart. A restart takes a second or two; twenty seconds is
