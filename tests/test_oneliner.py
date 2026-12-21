@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import socket
 import subprocess
 import threading
 import time
@@ -71,14 +72,14 @@ def _mock_cli_result(stdout: str, returncode: int = 0, stderr: str = "") -> Magi
 
 class TestGenerateOneLiner:
     def test_returns_none_for_empty_assistant(self, with_api_key: None) -> None:
-        with patch("urllib.request.urlopen") as mock_open:
+        with patch("ilan.oneliner._urlopen") as mock_open:
             result = oneliner.generate_one_liner("hi", "")
         assert result is None
         mock_open.assert_not_called()
 
     def test_happy_path(self, with_api_key: None) -> None:
         with patch(
-            "urllib.request.urlopen",
+            "ilan.oneliner._urlopen",
             return_value=_mock_response("Wrote a feature flag and pushed PR."),
         ) as mock_open:
             result = oneliner.generate_one_liner("Please add a flag.", "Done.")
@@ -96,7 +97,7 @@ class TestGenerateOneLiner:
     def test_clips_to_20_words(self, with_api_key: None) -> None:
         long_reply = " ".join(f"word{i}" for i in range(40))
         with patch(
-            "urllib.request.urlopen", return_value=_mock_response(long_reply),
+            "ilan.oneliner._urlopen", return_value=_mock_response(long_reply),
         ):
             result = oneliner.generate_one_liner("u", "a")
         assert result is not None
@@ -106,7 +107,7 @@ class TestGenerateOneLiner:
 
     def test_collapses_whitespace(self, with_api_key: None) -> None:
         with patch(
-            "urllib.request.urlopen",
+            "ilan.oneliner._urlopen",
             return_value=_mock_response("multi\n\n   line\treply  "),
         ):
             result = oneliner.generate_one_liner("u", "a")
@@ -114,32 +115,32 @@ class TestGenerateOneLiner:
 
     def test_network_error_returns_none(self, with_api_key: None) -> None:
         with patch(
-            "urllib.request.urlopen",
+            "ilan.oneliner._urlopen",
             side_effect=urllib.error.URLError("boom"),
         ):
             result = oneliner.generate_one_liner("u", "a")
         assert result is None
 
     def test_timeout_returns_none(self, with_api_key: None) -> None:
-        with patch("urllib.request.urlopen", side_effect=TimeoutError):
+        with patch("ilan.oneliner._urlopen", side_effect=TimeoutError):
             result = oneliner.generate_one_liner("u", "a")
         assert result is None
 
     def test_unexpected_exception_returns_none(self, with_api_key: None) -> None:
-        with patch("urllib.request.urlopen", side_effect=RuntimeError("oops")):
+        with patch("ilan.oneliner._urlopen", side_effect=RuntimeError("oops")):
             result = oneliner.generate_one_liner("u", "a")
         assert result is None
 
     def test_empty_text_block_returns_none(self, with_api_key: None) -> None:
         with patch(
-            "urllib.request.urlopen", return_value=_mock_response(""),
+            "ilan.oneliner._urlopen", return_value=_mock_response(""),
         ):
             result = oneliner.generate_one_liner("u", "a")
         assert result is None
 
     def test_request_includes_api_key_header(self, with_api_key: None) -> None:
         with patch(
-            "urllib.request.urlopen", return_value=_mock_response("hi"),
+            "ilan.oneliner._urlopen", return_value=_mock_response("hi"),
         ) as mock_open:
             oneliner.generate_one_liner("u", "a")
         req = mock_open.call_args[0][0]
@@ -152,14 +153,14 @@ class TestGenerateOneLiner:
         cm = MagicMock()
         cm.__enter__.return_value = resp
         cm.__exit__.return_value = False
-        with patch("urllib.request.urlopen", return_value=cm):
+        with patch("ilan.oneliner._urlopen", return_value=cm):
             assert oneliner.generate_one_liner("u", "a") is None
 
     def test_truncates_long_inputs(self, with_api_key: None) -> None:
         """Pathologically long messages must be clipped before sending."""
         long_msg = "x" * (oneliner._MAX_INPUT_CHARS * 5)
         with patch(
-            "urllib.request.urlopen", return_value=_mock_response("ok"),
+            "ilan.oneliner._urlopen", return_value=_mock_response("ok"),
         ) as mock_open:
             oneliner.generate_one_liner(long_msg, long_msg)
         req = mock_open.call_args[0][0]
@@ -167,6 +168,103 @@ class TestGenerateOneLiner:
         # Sent prompt should be far shorter than the raw inputs combined.
         assert len(body["messages"][1]["content"]) < len(long_msg) * 2
         assert "[truncated]" in body["messages"][1]["content"]
+
+
+class TestIPv4Preference:
+    """HTTPS calls to OpenAI prefer IPv4 over IPv6 on dual-stack hosts."""
+
+    def test_tries_ipv4_before_ipv6_even_when_dns_lists_ipv6_first(self) -> None:
+        infos = [
+            (socket.AF_INET6, socket.SOCK_STREAM, 6, "", ("2606:4700::1", 443, 0, 0)),
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("172.66.0.243", 443)),
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("162.159.140.245", 443)),
+        ]
+        attempted: list[tuple[int, tuple]] = []
+
+        def fake_socket(af: int, socktype: int, proto: int) -> MagicMock:
+            s = MagicMock()
+            s.connect.side_effect = lambda sa: attempted.append((af, sa))
+            return s
+
+        with (
+            patch("socket.getaddrinfo", return_value=infos),
+            patch("socket.socket", side_effect=fake_socket),
+        ):
+            sock = oneliner._create_ipv4_first_connection(("api.openai.com", 443), timeout=10)
+
+        assert attempted == [(socket.AF_INET, ("172.66.0.243", 443))]
+        sock.settimeout.assert_called_once_with(10)
+
+    def test_falls_back_to_ipv6_when_ipv4_fails_and_closes_failed_socket(self) -> None:
+        infos = [
+            (socket.AF_INET6, socket.SOCK_STREAM, 6, "", ("2606:4700::1", 443, 0, 0)),
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("172.66.0.243", 443)),
+        ]
+        created: list[MagicMock] = []
+        attempted: list[int] = []
+
+        def fake_socket(af: int, socktype: int, proto: int) -> MagicMock:
+            s = MagicMock()
+            created.append(s)
+
+            def _connect(sa: tuple) -> None:
+                attempted.append(af)
+                if af == socket.AF_INET:
+                    raise OSError("network unreachable")
+
+            s.connect.side_effect = _connect
+            return s
+
+        with (
+            patch("socket.getaddrinfo", return_value=infos),
+            patch("socket.socket", side_effect=fake_socket),
+        ):
+            sock = oneliner._create_ipv4_first_connection(("api.openai.com", 443), timeout=5)
+
+        assert attempted == [socket.AF_INET, socket.AF_INET6]
+        created[0].close.assert_called_once()
+        assert sock is created[1]
+        created[1].close.assert_not_called()
+
+    def test_ipv6_only_host_still_connects(self) -> None:
+        infos = [
+            (socket.AF_INET6, socket.SOCK_STREAM, 6, "", ("2606:4700::1", 443, 0, 0)),
+        ]
+        fake_sock = MagicMock()
+        with (
+            patch("socket.getaddrinfo", return_value=infos),
+            patch("socket.socket", return_value=fake_sock),
+        ):
+            sock = oneliner._create_ipv4_first_connection(("ipv6.example.com", 443))
+
+        assert sock is fake_sock
+        fake_sock.connect.assert_called_once_with(("2606:4700::1", 443, 0, 0))
+
+    def test_raises_last_error_when_all_addresses_fail(self) -> None:
+        infos = [
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("172.66.0.243", 443)),
+            (socket.AF_INET6, socket.SOCK_STREAM, 6, "", ("2606:4700::1", 443, 0, 0)),
+        ]
+        fake_sock = MagicMock()
+        fake_sock.connect.side_effect = OSError("connection refused")
+        with (
+            patch("socket.getaddrinfo", return_value=infos),
+            patch("socket.socket", return_value=fake_sock),
+            pytest.raises(OSError, match="connection refused"),
+        ):
+            oneliner._create_ipv4_first_connection(("api.openai.com", 443))
+        assert fake_sock.close.call_count == 2
+
+    def test_raises_when_getaddrinfo_returns_empty(self) -> None:
+        with (
+            patch("socket.getaddrinfo", return_value=[]),
+            pytest.raises(OSError, match="empty list"),
+        ):
+            oneliner._create_ipv4_first_connection(("empty.example.com", 443))
+
+    def test_https_connection_uses_ipv4_first_connector(self) -> None:
+        conn = oneliner._IPv4FirstHTTPSConnection("api.openai.com", 443)
+        assert conn._create_connection is oneliner._create_ipv4_first_connection
 
 
 class TestCodexCliFallback:
@@ -178,7 +276,7 @@ class TestCodexCliFallback:
             return_value=_mock_cli_result(
                 _codex_stream("Wrote a feature flag and pushed PR.")
             ),
-        ) as mock_run, patch("urllib.request.urlopen") as mock_open:
+        ) as mock_run, patch("ilan.oneliner._urlopen") as mock_open:
             result = oneliner.generate_one_liner("Please add a flag.", "Done.")
         assert result == "Wrote a feature flag and pushed PR."
         mock_open.assert_not_called()
