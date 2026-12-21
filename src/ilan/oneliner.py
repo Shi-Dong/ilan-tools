@@ -24,8 +24,10 @@ callers can fall back gracefully.
 from __future__ import annotations
 
 import contextlib
+import http.client
 import json
 import queue
+import socket
 import subprocess
 import threading
 import urllib.error
@@ -93,6 +95,68 @@ def _trim_to_words(text: str, max_words: int = _MAX_WORDS) -> str:
     return " ".join(words[:max_words]).rstrip(",;:") + "…"
 
 
+def _create_ipv4_first_connection(
+    address: tuple[str, int],
+    timeout: float | None = socket._GLOBAL_DEFAULT_TIMEOUT,
+    source_address: tuple[str, int] | None = None,
+) -> socket.socket:
+    """Open a TCP connection trying IPv4 addresses before IPv6.
+
+    Many API IP allowlists only list IPv4 addresses, while dual-stack hosts
+    otherwise prefer IPv6 and get rejected with HTTP 401
+    ``ip_not_authorized``. Trying IPv4 first avoids that failure while still
+    falling back to IPv6 on IPv6-only networks.
+    """
+    host, port = address
+    infos = socket.getaddrinfo(host, port, 0, socket.SOCK_STREAM)
+    # Stable sort puts AF_INET entries first while preserving the OS order
+    # within each address family.
+    infos.sort(key=lambda info: info[0] != socket.AF_INET)
+    last_err: OSError | None = None
+    for af, socktype, proto, _, sa in infos:
+        sock: socket.socket | None = None
+        try:
+            sock = socket.socket(af, socktype, proto)
+            if timeout is not socket._GLOBAL_DEFAULT_TIMEOUT:
+                sock.settimeout(timeout)
+            if source_address:
+                sock.bind(source_address)
+            sock.connect(sa)
+            return sock
+        except OSError as exc:
+            last_err = exc
+            if sock is not None:
+                sock.close()
+    if last_err is not None:
+        raise last_err
+    raise OSError(f"getaddrinfo returns an empty list for {host!r}")
+
+
+class _IPv4FirstHTTPSConnection(http.client.HTTPSConnection):
+    """``HTTPSConnection`` that prefers IPv4 addresses over IPv6."""
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self._create_connection = _create_ipv4_first_connection
+
+
+class _IPv4FirstHTTPSHandler(urllib.request.HTTPSHandler):
+    """``HTTPSHandler`` backed by :class:`_IPv4FirstHTTPSConnection`."""
+
+    def https_open(self, req: urllib.request.Request) -> http.client.HTTPResponse:
+        return self.do_open(
+            _IPv4FirstHTTPSConnection, req, context=self._context
+        )
+
+
+def _urlopen(
+    req: urllib.request.Request, *, timeout: float = _REQUEST_TIMEOUT_SECONDS
+) -> http.client.HTTPResponse:
+    """Open *req* via an opener that tries IPv4 before IPv6."""
+    opener = urllib.request.build_opener(_IPv4FirstHTTPSHandler())
+    return opener.open(req, timeout=timeout)
+
+
 def _call_luna(api_key: str, prompt: str) -> str:
     """POST the prompt to OpenAI's Chat Completions API and return the text."""
     body = json.dumps({
@@ -115,7 +179,7 @@ def _call_luna(api_key: str, prompt: str) -> str:
             "Authorization": f"Bearer {api_key}",
         },
     )
-    with urllib.request.urlopen(req, timeout=_REQUEST_TIMEOUT_SECONDS) as resp:
+    with _urlopen(req, timeout=_REQUEST_TIMEOUT_SECONDS) as resp:
         payload = json.loads(resp.read().decode())
 
     choices = payload.get("choices") or []
