@@ -292,21 +292,49 @@ class TestConfig:
         resp = _get(ilan_server, "/config")
         assert resp["config"]["model-claude"] == "claude-sonnet-4-6"
 
+    @pytest.mark.parametrize("key", ["api-key-mode-claude", "api-key-mode-codex"])
     @pytest.mark.parametrize(
         ("value", "expected"), [("true", True), ("false", False)]
     )
     def test_set_api_key_mode(
-        self, ilan_server: IlanServer, value: str, expected: bool
+        self, ilan_server: IlanServer, key: str, value: str, expected: bool
     ) -> None:
         resp = _post(
             ilan_server,
             "/config/set",
-            {"key": "api-key-mode", "value": value},
+            {"key": key, "value": value},
         )
         assert resp.get("ok") is True
         assert resp["value"] is expected
         config = _get(ilan_server, "/config")["config"]
-        assert config["api-key-mode"] is expected
+        assert config[key] is expected
+
+    @pytest.mark.parametrize("value", ["true", "1", "yes", "on", True])
+    def test_set_api_key_mode_gemini_rejects_true(
+        self, ilan_server: IlanServer, value: object
+    ) -> None:
+        resp = _post(
+            ilan_server,
+            "/config/set",
+            {"key": "api-key-mode-gemini", "value": value},
+        )
+        assert "error" in resp
+        assert "gemini" in resp["error"].lower()
+        config = _get(ilan_server, "/config")["config"]
+        assert config["api-key-mode-gemini"] is False
+
+    def test_set_api_key_mode_gemini_allows_false(
+        self, ilan_server: IlanServer
+    ) -> None:
+        resp = _post(
+            ilan_server,
+            "/config/set",
+            {"key": "api-key-mode-gemini", "value": "false"},
+        )
+        assert resp.get("ok") is True
+        assert resp["value"] is False
+        config = _get(ilan_server, "/config")["config"]
+        assert config["api-key-mode-gemini"] is False
 
     def test_set_config_invalid_key(self, ilan_server: IlanServer) -> None:
         resp = _post(ilan_server, "/config/set", {"key": "bad-key", "value": "x"})

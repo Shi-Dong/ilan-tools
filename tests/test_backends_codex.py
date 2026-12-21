@@ -82,7 +82,7 @@ class TestBuildCommand:
     ) -> None:
         cfg.save({
             **cfg.DEFAULTS,
-            "api-key-mode": True,
+            "api-key-mode-codex": True,
             "api-key-codex": "sk-codex-live",
         })
         _, env = backend.build_command(None, effort="max", resume=False, session_id=None)
@@ -113,7 +113,8 @@ class TestBuildCommand:
         monkeypatch.setenv("OPENAI_API_KEY", "inherited-key")
         cfg.save({
             **cfg.DEFAULTS,
-            "api-key-mode": False,
+            "api-key-mode-codex": False,
+            "api-key-mode-claude": True,
             "api-key-codex": "sk-configured",
         })
         _, env = backend.build_command(None, effort="max", resume=False, session_id=None)
@@ -124,7 +125,7 @@ class TestBuildCommand:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         monkeypatch.setenv("OPENAI_API_KEY", "inherited-key")
-        cfg.save({**cfg.DEFAULTS, "api-key-mode": True})
+        cfg.save({**cfg.DEFAULTS, "api-key-mode-codex": True})
         _, env = backend.build_command(None, effort="max", resume=False, session_id=None)
         assert "OPENAI_API_KEY" not in env
 

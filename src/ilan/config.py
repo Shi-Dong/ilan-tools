@@ -14,7 +14,9 @@ DEFAULTS: dict[str, str | int | bool] = {
     "editor": "emacs",
     "default-backend": "claude",
     "gemini-project": "",
-    "api-key-mode": False,
+    "api-key-mode-claude": False,
+    "api-key-mode-codex": False,
+    "api-key-mode-gemini": False,
     "api-key-claude": "",
     "api-key-codex": "",
     "github-token": "",
@@ -65,7 +67,14 @@ def is_valid_model_id(key: str, value: str) -> bool:
     return any(ch.isdigit() for ch in value)
 
 INT_KEYS = {"dashboard-interval"}
-BOOL_KEYS = {"api-key-mode", "line-number", "markdown", "one-line-summary"}
+BOOL_KEYS = {
+    "api-key-mode-claude",
+    "api-key-mode-codex",
+    "api-key-mode-gemini",
+    "line-number",
+    "markdown",
+    "one-line-summary",
+}
 
 # Values that should never be printed in full by `ilan config show`.
 # ``ilan config show`` renders these as ``**<last-5-chars>`` so the user can
@@ -112,6 +121,7 @@ def load() -> dict[str, str | int | bool]:
     for key in MODEL_KEYS:
         if not is_valid_model_id(key, str(merged[key])):
             merged[key] = DEFAULTS[key]
+    merged["api-key-mode-gemini"] = False
     return merged
 
 

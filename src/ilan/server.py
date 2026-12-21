@@ -619,6 +619,13 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                     400,
                 )
                 return
+            if key == "api-key-mode-gemini" and cfg.parse_bool(value):
+                self._json(
+                    {"error": "Gemini backend does not support API key mode; "
+                              "api-key-mode-gemini must be false."},
+                    400,
+                )
+                return
             conf = cfg.load()
             if key in cfg.INT_KEYS:
                 conf[key] = int(value)
