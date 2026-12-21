@@ -560,16 +560,34 @@ def config_show() -> None:
     console.print(_config_table("Client-side configuration", client_conf))
 
 
+def _config_key_engine(key: str) -> str | None:
+    """Return the backend engine a config key belongs to, or ``None`` if general."""
+    for engine in VALID_ENGINES:
+        if key.endswith(f"-{engine}") or key.startswith(f"{engine}-"):
+            return engine
+    return None
+
+
+def _config_sort_key(key: str) -> tuple[int, str]:
+    """Sort general keys first, then group backend-specific keys by backend."""
+    engine = _config_key_engine(key)
+    if engine is None:
+        return (0, key)
+    return (VALID_ENGINES.index(engine) + 1, key)
+
+
 def _config_table(title: str, conf: dict[str, object]) -> Table:
-    """Build a configuration table with secrets masked."""
+    """Build a configuration table with secrets masked and backends grouped/colored."""
     table = Table(title=title)
     table.add_column("Key", style="bold")
     table.add_column("Value")
-    for k in sorted(conf):
+    for k in sorted(conf, key=_config_sort_key):
         value = str(conf[k])
         if k in cfg.SECRET_KEYS:
             value = _mask_secret(value)
-        table.add_row(k, value)
+        engine = _config_key_engine(k)
+        row_style = ENGINE_NAME_STYLE.get(engine) if engine else None
+        table.add_row(k, value, style=row_style)
     return table
 
 

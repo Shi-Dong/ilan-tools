@@ -171,3 +171,39 @@ class TestConfigShowScopes:
         client.get_config.assert_called_once_with()
         assert "server-live" in result.output
         assert "local-stale" not in result.output
+
+    def test_backend_configs_grouped_and_colored(self) -> None:
+        from ilan.cli import _config_table
+        from ilan.models import ENGINE_NAME_STYLE
+
+        server_conf = {
+            k: v for k, v in cfg.DEFAULTS.items() if k not in cfg.CLIENT_SIDE_KEYS
+        }
+        table = _config_table("Server-side configuration", server_conf)
+        keys = list(table.columns[0]._cells)
+        row_styles = [row.style for row in table.rows]
+
+        assert keys == [
+            "default-backend",
+            "github-token",
+            "push-contact-for-web-app",
+            "workdir",
+            "api-key-claude",
+            "api-key-mode-claude",
+            "model-claude",
+            "api-key-codex",
+            "api-key-mode-codex",
+            "model-codex",
+            "api-key-mode-gemini",
+            "gemini-project",
+            "model-gemini",
+        ]
+        style_by_key = dict(zip(keys, row_styles))
+        for k in ("default-backend", "github-token", "push-contact-for-web-app", "workdir"):
+            assert style_by_key[k] is None
+        for k in ("api-key-claude", "api-key-mode-claude", "model-claude"):
+            assert style_by_key[k] == ENGINE_NAME_STYLE["claude"]
+        for k in ("api-key-codex", "api-key-mode-codex", "model-codex"):
+            assert style_by_key[k] == ENGINE_NAME_STYLE["codex"]
+        for k in ("api-key-mode-gemini", "gemini-project", "model-gemini"):
+            assert style_by_key[k] == ENGINE_NAME_STYLE["gemini"]
