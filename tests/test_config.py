@@ -15,7 +15,8 @@ class TestDefaults:
         expected = {
             "workdir", "model-claude", "model-codex", "model-gemini",
             "time-zone", "editor", "default-backend", "gemini-project",
-            "api-key-mode", "api-key-claude", "api-key-codex",
+            "api-key-mode-claude", "api-key-mode-codex", "api-key-mode-gemini",
+            "api-key-claude", "api-key-codex",
             "github-token", "push-contact-for-web-app",
             "dashboard-interval",
             "line-number", "markdown", "one-line-summary",
@@ -35,8 +36,10 @@ class TestDefaults:
         assert cfg.DEFAULTS["api-key-codex"] == ""
         assert "api-key-codex" in cfg.SECRET_KEYS
 
-    def test_api_key_mode_default_false(self) -> None:
-        assert cfg.DEFAULTS["api-key-mode"] is False
+    def test_api_key_mode_defaults_false(self) -> None:
+        assert cfg.DEFAULTS["api-key-mode-claude"] is False
+        assert cfg.DEFAULTS["api-key-mode-codex"] is False
+        assert cfg.DEFAULTS["api-key-mode-gemini"] is False
 
     def test_github_token_default_empty(self) -> None:
         assert cfg.DEFAULTS["github-token"] == ""
@@ -51,7 +54,12 @@ class TestDefaults:
 
     def test_bool_keys(self) -> None:
         assert {
-            "api-key-mode", "line-number", "markdown", "one-line-summary",
+            "api-key-mode-claude",
+            "api-key-mode-codex",
+            "api-key-mode-gemini",
+            "line-number",
+            "markdown",
+            "one-line-summary",
         } == cfg.BOOL_KEYS
 
     def test_client_side_keys(self) -> None:

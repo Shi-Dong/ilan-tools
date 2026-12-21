@@ -120,7 +120,7 @@ class ClaudeBackend(Backend):
         api_key = str(conf.get("api-key-claude", "")).strip()
         env.pop("ANTHROPIC_API_KEY", None)
         env.pop("ANTHROPIC_AUTH_TOKEN", None)
-        if not cfg.parse_bool(conf.get("api-key-mode", False)):
+        if not cfg.parse_bool(conf.get("api-key-mode-claude", False)):
             api_key = ""
         if api_key:
             env["ANTHROPIC_API_KEY"] = api_key

@@ -178,9 +178,11 @@ Settings live in `~/.config/ilan/config.json`. Most are **server-side** and appl
 | `default-backend` | `claude` | Backend for new tasks, `claude`, `codex` or `gemini`. |
 | `model-claude` | `claude-opus-5-5` | Exact model id for Claude tasks. Aliases such as `opus` are rejected. |
 | `model-codex` | `gpt-6.2-sol` | Exact model id for Codex tasks. |
-| `api-key-mode` | `false` | `true` bills agents to the API keys below; `false` uses each CLI's own login. |
-| `api-key-claude` | *(empty)* | Anthropic key used while `api-key-mode` is on. |
-| `api-key-codex` | *(empty)* | OpenAI key used while `api-key-mode` is on. When set, it also produces the one-line summaries. |
+| `api-key-mode-claude` | `false` | `true` bills Claude agents to `api-key-claude`; `false` uses the Claude CLI's own login. |
+| `api-key-mode-codex` | `false` | `true` bills Codex agents to `api-key-codex`; `false` uses the Codex CLI's own login. |
+| `api-key-mode-gemini` | `false` | Always `false` — the Gemini backend does not support API key mode (setting it to `true` returns an error). |
+| `api-key-claude` | *(empty)* | Anthropic key used while `api-key-mode-claude` is on. |
+| `api-key-codex` | *(empty)* | OpenAI key used while `api-key-mode-codex` is on. When set, it also produces the one-line summaries. |
 | `github-token` | *(empty)* | Token with the `gist` scope. Setting it turns on Gist mirroring. |
 | `time-zone` | `US/Pacific` | Time zone for timestamps. Friendly aliases such as `tokyo` or `london` work. |
 | `editor` | `emacs` | Editor used by `ilan log`, `ilan notes -e`, and `ilan reply -e`/`-u`. May include arguments, e.g. `emacs -nw`. |

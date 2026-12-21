@@ -71,7 +71,7 @@ class TestBuildCommand:
         monkeypatch.setenv("ANTHROPIC_AUTH_TOKEN", "inherited-token")
         cfg.save({
             **cfg.DEFAULTS,
-            "api-key-mode": True,
+            "api-key-mode-claude": True,
             "api-key-claude": "sk-live",
         })
         _, env = backend.build_command(None, effort="max", resume=False, session_id=None)
@@ -86,7 +86,8 @@ class TestBuildCommand:
         monkeypatch.setenv("ANTHROPIC_AUTH_TOKEN", "inherited-token")
         cfg.save({
             **cfg.DEFAULTS,
-            "api-key-mode": False,
+            "api-key-mode-claude": False,
+            "api-key-mode-codex": True,
             "api-key-claude": "sk-configured",
         })
         _, env = backend.build_command(None, effort="max", resume=False, session_id=None)
@@ -98,7 +99,7 @@ class TestBuildCommand:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         monkeypatch.setenv("ANTHROPIC_API_KEY", "inherited-key")
-        cfg.save({**cfg.DEFAULTS, "api-key-mode": True})
+        cfg.save({**cfg.DEFAULTS, "api-key-mode-claude": True})
         _, env = backend.build_command(None, effort="max", resume=False, session_id=None)
         assert "ANTHROPIC_API_KEY" not in env
 
