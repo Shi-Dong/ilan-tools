@@ -165,6 +165,43 @@ class ClaudeBackend(Backend):
     def last_assistant_model(self, log_path: Path) -> str | None:
         return last_assistant_model(log_path)
 
+    def last_turn_cost_usd(self, log_path: Path) -> float | None:
+        """Return the per-turn cost delta from Claude Code's ``cost-state`` entries.
+
+        Claude Code persists cumulative ``totalCostUSD`` in ``{"type": "cost-state"}``
+        entries at the end of each invocation, and ``--resume`` restores that
+        running total. Consequently ``total_cost_usd`` in ``--output-format json``
+        is cumulative across the session rather than per-turn. Subtracting the
+        previous ``cost-state`` from the latest yields the cost of this turn alone.
+        """
+        try:
+            with open(log_path, "rb") as f:
+                lines = f.readlines()
+        except OSError:
+            return None
+        totals: list[float] = []
+        for raw in reversed(lines):
+            if b"cost-state" not in raw:
+                continue
+            try:
+                entry = json.loads(raw)
+            except json.JSONDecodeError:
+                continue
+            if not isinstance(entry, dict) or entry.get("type") != "cost-state":
+                continue
+            total = entry.get("totalCostUSD")
+            if isinstance(total, bool) or not isinstance(total, (int, float)) or total < 0:
+                continue
+            totals.append(float(total))
+            if len(totals) == 2:
+                break
+        if len(totals) < 2:
+            return None
+        latest, previous = totals[0], totals[1]
+        if latest < previous:
+            return None
+        return latest - previous
+
     def last_assistant_token_usage(self, log_path: Path) -> TokenUsage | None:
         """Return usage from the final text-bearing assistant log entry."""
         try:
