@@ -591,6 +591,9 @@ class Runner:
                     result.cache_read_input_tokens = (
                         turn_usage.cache_read_input_tokens
                     )
+                turn_cost_override = backend.last_turn_cost_usd(log_path)
+                if turn_cost_override is not None:
+                    result.cost_usd = turn_cost_override
                 # The result counters cover the complete backend invocation for
                 # task-level totals. The log entry instead records only the
                 # final native assistant message so ``ilan tail`` describes the

@@ -103,6 +103,15 @@ class Backend(ABC):
         """
         return None
 
+    def last_turn_cost_usd(self, log_path: Path) -> float | None:
+        """Return transcript-derived cost for the last completed invocation.
+
+        Backends whose process output reports cumulative session cost across
+        ``--resume`` invocations can override this hook to return the delta
+        for the latest turn alone. Returning ``None`` keeps ``ParsedResult.cost_usd``.
+        """
+        return None
+
     def last_assistant_token_usage(self, log_path: Path) -> TokenUsage | None:
         """Return usage for the final native assistant model message."""
         return None

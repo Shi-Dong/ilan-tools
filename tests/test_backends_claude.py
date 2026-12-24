@@ -219,3 +219,42 @@ class TestSessionLog:
         }}) + "\n")
 
         assert backend.last_assistant_token_usage(log) is None
+
+    def test_last_turn_cost_usd_computes_delta_from_cost_state(
+        self, backend: ClaudeBackend, tmp_path: Path
+    ) -> None:
+        log = tmp_path / "s.jsonl"
+        log.write_text("\n".join([
+            json.dumps({"type": "cost-state", "totalCostUSD": 1.25}),
+            json.dumps({"message": {"role": "assistant", "content": "turn 2"}}),
+            json.dumps({"type": "cost-state", "totalCostUSD": 3.75}),
+            json.dumps({"message": {"role": "assistant", "content": "turn 3"}}),
+            json.dumps({"type": "cost-state", "totalCostUSD": 4.50}),
+        ]) + "\n")
+
+        assert backend.last_turn_cost_usd(log) == pytest.approx(0.75)
+
+    def test_last_turn_cost_usd_none_with_fewer_than_two_entries(
+        self, backend: ClaudeBackend, tmp_path: Path
+    ) -> None:
+        log = tmp_path / "s.jsonl"
+        log.write_text(json.dumps({"type": "cost-state", "totalCostUSD": 1.25}) + "\n")
+        assert backend.last_turn_cost_usd(log) is None
+
+        log.write_text(json.dumps({"message": {"role": "assistant", "content": "hi"}}) + "\n")
+        assert backend.last_turn_cost_usd(log) is None
+
+    def test_last_turn_cost_usd_none_when_cost_decreases(
+        self, backend: ClaudeBackend, tmp_path: Path
+    ) -> None:
+        log = tmp_path / "s.jsonl"
+        log.write_text("\n".join([
+            json.dumps({"type": "cost-state", "totalCostUSD": 5.0}),
+            json.dumps({"type": "cost-state", "totalCostUSD": 1.5}),
+        ]) + "\n")
+        assert backend.last_turn_cost_usd(log) is None
+
+    def test_last_turn_cost_usd_missing_file_returns_none(
+        self, backend: ClaudeBackend, tmp_path: Path
+    ) -> None:
+        assert backend.last_turn_cost_usd(tmp_path / "nope.jsonl") is None
