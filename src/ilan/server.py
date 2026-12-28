@@ -38,7 +38,6 @@ from ilan.models import (
     MIN_BOOKMARK_PREFIX,
     REASONING_LEVELS,
     REPLY_EVERY_MIN_SECONDS,
-    TAP_MESSAGE,
     VALID_ENGINES,
     Bookmark,
     Task,
@@ -76,6 +75,7 @@ ROUTES: list[tuple[str, str, str]] = [
     ("GET",    r"^/app/?$",                    "handle_app_index"),
     ("GET",    r"^/app/(.+)$",                 "handle_app_asset"),
     ("GET",    r"^/canned-messages$",          "handle_canned_messages"),
+    ("POST",   r"^/tap-message$",              "handle_set_tap_message"),
     ("GET",    r"^/push$",                     "handle_push_status"),
     ("POST",   r"^/push/subscribe$",           "handle_push_subscribe"),
     ("POST",   r"^/push/unsubscribe$",         "handle_push_unsubscribe"),
@@ -489,6 +489,19 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
             the web app's equivalents of those two commands."""
             self._json({"tap": cfg.tap_message(), "cancel": CANCEL_MESSAGE})
 
+        def handle_set_tap_message(self):
+            """Customize the tap message, and answer with the one now in effect.
+
+            A message too short to send as a reply restores the default.
+            """
+            message = self._body().get("message")
+            if not isinstance(message, str):
+                self._json({"error": "The tap message must be text."}, 400)
+                return
+            with self._ilan.lock:
+                cfg.set_tap_message(message)
+                self._json({"tap": cfg.tap_message()})
+
         # ── push notifications ───────────────────────────────────
 
         def handle_push_status(self):
@@ -626,21 +639,6 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                     400,
                 )
                 return
-            if key == "tap-message":
-                if not isinstance(value, str):
-                    self._json({"error": "The tap message must be text."}, 400)
-                    return
-                value = value.strip()
-                if 0 < len(value) < cfg.MIN_TAP_MESSAGE_LENGTH:
-                    self._json(
-                        {"error": "The tap message must be at least "
-                                  f"{cfg.MIN_TAP_MESSAGE_LENGTH} characters after "
-                                  "trimming whitespace."},
-                        400,
-                    )
-                    return
-                if value == TAP_MESSAGE:
-                    value = ""
             conf = cfg.load()
             if key in cfg.INT_KEYS:
                 conf[key] = int(value)

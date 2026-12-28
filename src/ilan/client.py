@@ -184,6 +184,10 @@ class Client:
         """The messages ``tap`` and ``cancel`` send, as this server has them."""
         return self.get("/canned-messages")
 
+    def set_tap_message(self, message: str) -> dict:
+        """Customize the server's tap message. An empty one restores the default."""
+        return self.post("/tap-message", {"message": message})
+
     def get_agent_file(self, engine: str) -> dict:
         return self.get(f"/agent-file/{engine}")
     def set_agent_file(self, engine: str, content: str, base_sha256: str) -> dict:

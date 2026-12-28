@@ -64,7 +64,7 @@ def test_edit_is_prefilled_and_changes_what_tap_sends(client: Client, tmp_path: 
 def test_rejected_save_restores_the_default_with_a_warning(
     client: Client, tmp_path: Path, text: str, reason: str,
 ) -> None:
-    client.set_config("tap-message", "custom")
+    client.set_tap_message("custom")
     result = _edit(tmp_path, f"p.write_text({text!r})")
     assert result.exit_code == 0, result.output
     assert f"Warning: the message was {reason}" in result.output
@@ -72,39 +72,45 @@ def test_rejected_save_restores_the_default_with_a_warning(
 
 
 def test_abandoned_edit_changes_nothing(client: Client, tmp_path: Path) -> None:
-    client.set_config("tap-message", "custom")
+    client.set_tap_message("custom")
     assert _edit(tmp_path, "p.write_text('')\nsys.exit(1)").exit_code == 1
     assert _tap(client) == "custom"
 
 
 def test_unedited_message_is_not_saved(client: Client, tmp_path: Path) -> None:
-    with patch.object(client, "set_config") as set_config:
+    with patch.object(client, "set_tap_message") as set_tap_message:
         result = _edit(tmp_path, "pass")
     assert "unchanged" in result.output
-    set_config.assert_not_called()
+    set_tap_message.assert_not_called()
 
 
 def test_restore(client: Client) -> None:
-    client.set_config("tap-message", "custom")
+    client.set_tap_message("custom")
     result = CliRunner().invoke(main, ["tap-message", "restore"])
     assert result.exit_code == 0, result.output
     assert _tap(client) == TAP_MESSAGE
 
 
 def test_default_text_is_stored_as_unset(client: Client) -> None:
-    client.set_config("tap-message", TAP_MESSAGE + "\n")
-    assert cfg.load()["tap-message"] == ""
+    client.set_tap_message(TAP_MESSAGE + "\n")
+    assert not (cfg.get_workdir() / "tap-message.txt").exists()
 
 
-@pytest.mark.parametrize("value", [5, "hi"])
-def test_server_refuses_unusable_values(client: Client, value: object) -> None:
-    client.set_config("tap-message", "custom")
-    assert "error" in client.set_config("tap-message", value)
+def test_non_text_is_refused(client: Client) -> None:
+    client.set_tap_message("custom")
+    assert "error" in client.set_tap_message(5)
     assert _tap(client) == "custom"
 
 
-def test_config_commands_print_brackets_literally(client: Client) -> None:
-    result = CliRunner().invoke(main, ["config", "set", "-y", "tap-message", "stop [/now]"])
-    assert result.exit_code == 0 and "stop [/now]" in result.output
+def test_tap_message_is_not_a_config_key(client: Client) -> None:
+    client.set_tap_message("custom")
+    assert "tap-message" not in client.get_config()["config"]
+    result = CliRunner().invoke(main, ["config", "set", "-y", "tap-message", "other"])
+    assert result.exit_code == 1
+    assert _tap(client) == "custom"
+
+
+def test_config_show_points_to_the_command(client: Client) -> None:
     result = CliRunner().invoke(main, ["config", "show"])
-    assert result.exit_code == 0 and "stop [/now]" in result.output
+    assert result.exit_code == 0, result.output
+    assert "Edit it with ilan tap-message." in " ".join(result.output.split())

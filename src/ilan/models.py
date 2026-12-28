@@ -162,7 +162,7 @@ REPLY_EVERY_MIN_SECONDS = 1200
 # than in the CLI because the web app sends the same two messages through the
 # same ``/tasks/<name>/reply`` route: a second copy in JavaScript would drift
 # from this one the first time either wording is tuned. TAP_MESSAGE is only the
-# default: the server's ``tap-message`` setting overrides it.
+# default: ``ilan tap-message`` customizes it per server.
 TAP_MESSAGE = "How are things now? Pause what you are doing and give me a quick summary of the current situation."
 
 CANCEL_MESSAGE = (

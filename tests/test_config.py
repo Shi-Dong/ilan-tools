@@ -17,7 +17,7 @@ class TestDefaults:
             "time-zone", "editor", "default-backend", "gemini-project",
             "api-key-mode-claude", "api-key-mode-codex", "api-key-mode-gemini",
             "api-key-claude", "api-key-codex",
-            "github-token", "push-contact-for-web-app", "tap-message",
+            "github-token", "push-contact-for-web-app",
             "dashboard-interval",
             "line-number", "markdown", "one-line-summary",
         }

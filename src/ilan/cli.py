@@ -31,7 +31,6 @@ from rich.cells import cell_len
 from rich.console import Console
 from rich.live import Live
 from rich.markdown import Markdown
-from rich.markup import escape
 from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
@@ -527,7 +526,7 @@ def config_set(key: str, value: str, skip_confirmation: bool) -> None:
     if _check_error(resp):
         raise SystemExit(1)
     console.print(
-        f"[green]Set[/green] {resp['key']} = {escape(str(resp['value']))} [dim](server-side)[/dim]"
+        f"[green]Set[/green] {resp['key']} = {resp['value']} [dim](server-side)[/dim]"
     )
 
 
@@ -558,6 +557,11 @@ def config_show() -> None:
     console.print(_config_table("Server-side configuration", server_conf))
     console.print()
     console.print(_config_table("Client-side configuration", client_conf))
+    console.print()
+    console.print(
+        "[dim]The message that ilan tap sends is not listed here. "
+        "Edit it with [bold]ilan tap-message[/bold].[/dim]"
+    )
 
 
 def _config_key_engine(key: str) -> str | None:
@@ -587,8 +591,7 @@ def _config_table(title: str, conf: dict[str, object]) -> Table:
             value = _mask_secret(value)
         engine = _config_key_engine(k)
         row_style = ENGINE_NAME_STYLE.get(engine) if engine else None
-        # Text, so brackets in a free-form value are not read as markup.
-        table.add_row(k, Text(value), style=row_style)
+        table.add_row(k, value, style=row_style)
     return table
 
 
@@ -4225,10 +4228,12 @@ def agent(engine: str | None, yes: bool) -> None:
 
 # ── tap-message ──────────────────────────────────────────────────────
 
-def _save_tap_message(client: Client, message: str) -> None:
-    """Store *message* on the connected server; empty restores the default."""
-    if _check_error(client.set_config("tap-message", message)):
+def _save_tap_message(client: Client, message: str) -> str:
+    """Store *message* on the connected server; return the one now in effect."""
+    resp = client.set_tap_message(message)
+    if _check_error(resp):
         raise SystemExit(1)
+    return resp["tap"]
 
 
 def _do_edit_tap_message() -> None:
@@ -4248,10 +4253,9 @@ def _do_edit_tap_message() -> None:
     if edited == current:
         console.print("[dim]Tap message unchanged.[/dim]")
         return
-    rejected = len(edited) < cfg.MIN_TAP_MESSAGE_LENGTH
-    _save_tap_message(client, "" if rejected else edited)
+    saved = _save_tap_message(client, edited)
     where = _server_location(client)
-    if not rejected:
+    if len(edited) >= cfg.MIN_TAP_MESSAGE_LENGTH:
         console.print(Text(f"Tap message updated {where}.", style="green"))
         return
     reason = (f"shorter than {cfg.MIN_TAP_MESSAGE_LENGTH} characters" if edited
@@ -4260,7 +4264,7 @@ def _do_edit_tap_message() -> None:
         f"Warning: the message was {reason}, so the default tap message was restored {where}:",
         style="yellow",
     ))
-    console.print(Text(_fetch_tap_message(client)))
+    console.print(Text(saved))
 
 
 @main.group("tap-message", invoke_without_command=True,
@@ -4282,11 +4286,11 @@ def tap_message_group(ctx: click.Context) -> None:
 def tap_message_restore() -> None:
     """Restore the default tap message on the connected server."""
     client = _client()
-    _save_tap_message(client, "")
+    restored = _save_tap_message(client, "")
     console.print(Text(
         f"Default tap message restored {_server_location(client)}:", style="green",
     ))
-    console.print(Text(_fetch_tap_message(client)))
+    console.print(Text(restored))
 
 
 # ── clean ────────────────────────────────────────────────────────────

@@ -2105,11 +2105,7 @@ async function renderConfig() {
   document.querySelectorAll('[data-key]').forEach((btn) => {
     btn.onclick = async () => {
       const key = btn.dataset.key;
-      const next = await askText(key, {
-        value: String(conf[key]),
-        // The one setting that may span lines, which an <input> would join.
-        multiline: key === 'tap-message',
-      });
+      const next = await askText(key, { value: String(conf[key]) });
       if (next === null) return;
       if (await act('/config/set', { key, value: next }, `${key} updated`)) renderConfig();
     };
