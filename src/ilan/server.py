@@ -38,7 +38,6 @@ from ilan.models import (
     MIN_BOOKMARK_PREFIX,
     REASONING_LEVELS,
     REPLY_EVERY_MIN_SECONDS,
-    TAP_MESSAGE,
     VALID_ENGINES,
     Bookmark,
     Task,
@@ -76,6 +75,7 @@ ROUTES: list[tuple[str, str, str]] = [
     ("GET",    r"^/app/?$",                    "handle_app_index"),
     ("GET",    r"^/app/(.+)$",                 "handle_app_asset"),
     ("GET",    r"^/canned-messages$",          "handle_canned_messages"),
+    ("POST",   r"^/tap-message$",              "handle_set_tap_message"),
     ("GET",    r"^/push$",                     "handle_push_status"),
     ("POST",   r"^/push/subscribe$",           "handle_push_subscribe"),
     ("POST",   r"^/push/unsubscribe$",         "handle_push_unsubscribe"),
@@ -485,9 +485,22 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
             self._asset(relative)
 
         def handle_canned_messages(self):
-            """Messages behind ``tap`` and ``cancel``, for the web app's
-            equivalents of those two commands."""
-            self._json({"tap": TAP_MESSAGE, "cancel": CANCEL_MESSAGE})
+            """Messages behind ``tap`` and ``cancel``, for the CLI's ``tap`` and
+            the web app's equivalents of those two commands."""
+            self._json({"tap": cfg.tap_message(), "cancel": CANCEL_MESSAGE})
+
+        def handle_set_tap_message(self):
+            """Customize the tap message, and answer with the one now in effect.
+
+            A message too short to send as a reply restores the default.
+            """
+            message = self._body().get("message")
+            if not isinstance(message, str):
+                self._json({"error": "The tap message must be text."}, 400)
+                return
+            with self._ilan.lock:
+                cfg.set_tap_message(message)
+                self._json({"tap": cfg.tap_message()})
 
         # ── push notifications ───────────────────────────────────
 

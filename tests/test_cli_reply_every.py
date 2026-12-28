@@ -195,6 +195,7 @@ class TestReplyEveryConfirmation:
         client.get_task.return_value = {
             "task": {"name": "my-task", "status": "WORKING"}
         }
+        client.get_canned_messages.return_value = {"tap": "How is it going?"}
         client.reply.side_effect = [_challenge()]
         with patch("ilan.cli._client", return_value=client):
             result = runner.invoke(main, ["tap", "my-task"], input="n\n")

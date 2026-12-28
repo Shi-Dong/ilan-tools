@@ -1013,11 +1013,22 @@ function refreshListAfterChange() {
   return loadList(false);
 }
 
+/** The tap message as the server has it now.
+ *
+ * Read at each tap, because `ilan tap-message` can change it while the app
+ * stays open for days. The copy fetched at startup covers a failed read.
+ */
+async function tapMessage() {
+  const { ok, data } = await api.get('/canned-messages');
+  if (ok && data.tap) state.canned.tap = data.tap;
+  return state.canned.tap;
+}
+
 async function tapFromCard(name) {
   const ok = await askConfirm(`Ask ${name} for a status update?`, 'Tap');
   if (!ok) return;
   // Only on success: a refused reply changed nothing to show.
-  if (await sendReply(name, state.canned.tap)) await refreshListAfterChange();
+  if (await sendReply(name, await tapMessage())) await refreshListAfterChange();
 }
 
 /** Close a task from its card, after confirming.
@@ -1596,7 +1607,7 @@ async function runAction(choice, task) {
 
   switch (choice) {
     case 'tap':
-      if (await sendReply(task.name, state.canned.tap)) back();
+      if (await sendReply(task.name, await tapMessage())) back();
       return;
 
     case 'cancel': {

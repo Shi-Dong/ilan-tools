@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 from pathlib import Path
+
+from ilan.models import TAP_MESSAGE
 
 
 DEFAULTS: dict[str, str | int | bool] = {
@@ -133,6 +136,42 @@ def save(config: dict[str, str | int | bool]) -> None:
 
 def get_workdir() -> Path:
     return Path(str(load()["workdir"])).expanduser()
+
+
+# ── tap message ────────────────────────────────────────────────────
+# Kept in its own file in the server's workdir rather than as a config key:
+# it is edited with ``ilan tap-message`` only. No file means the built-in
+# default, so a server that never customized the message follows any later
+# change to its wording.
+
+# The reply route refuses anything shorter (after trimming), so a shorter tap
+# message would break every tap.
+MIN_TAP_MESSAGE_LENGTH = 3
+
+
+def _tap_message_path() -> Path:
+    return get_workdir() / "tap-message.txt"
+
+
+def tap_message() -> str:
+    """The message a tap sends: the customized one, or the built-in default."""
+    try:
+        return _tap_message_path().read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return TAP_MESSAGE
+
+
+def set_tap_message(message: str) -> None:
+    """Customize the tap message; one too short to send restores the default."""
+    message = message.strip()
+    path = _tap_message_path()
+    if len(message) < MIN_TAP_MESSAGE_LENGTH or message == TAP_MESSAGE:
+        path.unlink(missing_ok=True)
+        return
+    # Replaced in one step, so a tap never reads a half-written message.
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(message, encoding="utf-8")
+    os.replace(tmp, path)
 
 
 def parse_bool(value) -> bool:

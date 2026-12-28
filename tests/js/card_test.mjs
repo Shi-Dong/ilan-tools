@@ -159,6 +159,22 @@ if (posts.length) {
   check('the reply carries the canned tap text',
     body.message === 'CANNED TAP TEXT', `message=${JSON.stringify(body.message)}`);
 }
+// The message can change on the server while the app stays open.
+tapApp.setFetch(async (path) => ({
+  ok: true,
+  status: 200,
+  json: async () => (path.startsWith('/tasks?') ? { tasks: TASKS }
+    : path === '/canned-messages' ? { tap: 'EDITED TAP', cancel: 'CANNED CANCEL' }
+      : { ok: true }),
+}));
+tapApp.tapBtn('alpha-task').onclick();
+await settle();
+clickModal(tapApp, '#mo', 'Tap must open a confirmation that can be accepted');
+await settle();
+await settle();
+const latest = postsTo('alpha-task').at(-1);
+check('a tap sends the message the server has now',
+  JSON.parse(latest.opts.body).message === 'EDITED TAP', latest.opts.body);
 check('tapping does not toggle the card',
   isCardCollapsed(tapApp.el('app').innerHTML, 'WORKING'));
 
