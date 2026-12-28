@@ -7,7 +7,8 @@ from unittest.mock import MagicMock, patch
 import pytest
 from click.testing import CliRunner
 
-from ilan.cli import TAP_MESSAGE, main
+from ilan.cli import main
+from ilan.models import TAP_MESSAGE
 
 
 @pytest.fixture()
@@ -23,6 +24,7 @@ def _make_client(status: str) -> MagicMock:
     client.get_task.return_value = {
         "task": {"name": "my-task", "status": status},
     }
+    client.get_canned_messages.return_value = {"tap": TAP_MESSAGE}
     client.reply.return_value = {"ok": True, "message": "Reply cached."}
     return client
 

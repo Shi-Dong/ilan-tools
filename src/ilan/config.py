@@ -4,6 +4,8 @@ import json
 import re
 from pathlib import Path
 
+from ilan.models import TAP_MESSAGE
+
 
 DEFAULTS: dict[str, str | int | bool] = {
     "workdir": "~/.ilan",
@@ -23,6 +25,9 @@ DEFAULTS: dict[str, str | int | bool] = {
     # Who a push service may contact about this server's Web Push traffic
     # (the VAPID subject). Apple accepts only a mailto: with a dotted host.
     "push-contact-for-web-app": "mailto:ilan@example.com",
+    # What ``ilan tap`` sends. Empty means the built-in TAP_MESSAGE, so a server
+    # that never customized it follows any later change to the default wording.
+    "tap-message": "",
     "dashboard-interval": 1,
     "line-number": True,
     "markdown": True,
@@ -133,6 +138,11 @@ def save(config: dict[str, str | int | bool]) -> None:
 
 def get_workdir() -> Path:
     return Path(str(load()["workdir"])).expanduser()
+
+
+def tap_message() -> str:
+    """The message a tap sends: the configured one, or the built-in default."""
+    return str(load()["tap-message"]).strip() or TAP_MESSAGE
 
 
 def parse_bool(value) -> bool:

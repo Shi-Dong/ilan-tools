@@ -485,9 +485,9 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
             self._asset(relative)
 
         def handle_canned_messages(self):
-            """Messages behind ``tap`` and ``cancel``, for the web app's
-            equivalents of those two commands."""
-            self._json({"tap": TAP_MESSAGE, "cancel": CANCEL_MESSAGE})
+            """Messages behind ``tap`` and ``cancel``, for the CLI's ``tap`` and
+            the web app's equivalents of those two commands."""
+            self._json({"tap": cfg.tap_message(), "cancel": CANCEL_MESSAGE})
 
         # ── push notifications ───────────────────────────────────
 
@@ -626,6 +626,22 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                     400,
                 )
                 return
+            if key == "tap-message":
+                if not isinstance(value, str):
+                    self._json({"error": "The tap message must be text."}, 400)
+                    return
+                value = value.strip()
+                # The reply route refuses anything shorter, so saving it would
+                # break every tap.
+                if 0 < len(value) < 3:
+                    self._json(
+                        {"error": "The tap message must be at least 3 characters "
+                                  "after trimming whitespace."},
+                        400,
+                    )
+                    return
+                if value == TAP_MESSAGE:
+                    value = ""
             conf = cfg.load()
             if key in cfg.INT_KEYS:
                 conf[key] = int(value)

@@ -187,6 +187,7 @@ class TestConfigShowScopes:
             "default-backend",
             "github-token",
             "push-contact-for-web-app",
+            "tap-message",
             "workdir",
             "api-key-claude",
             "api-key-mode-claude",

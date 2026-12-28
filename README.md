@@ -165,6 +165,8 @@ the child inherits its parent's backend.
 | `ilan config [show]` | Print the server-side and client-side settings. |
 | `ilan config set [-y] KEY VALUE` | Change a setting; `-y` skips the "server or client?" confirmation. |
 | `ilan agent [--claude\|--codex\|--gemini]` | Edit the server's `CLAUDE.md`, `AGENTS.md` or `GEMINI.md` (in its `workdir`) in your editor; every save goes back to the server. It names the file and the machine it is on and asks first (`-y` skips). No flag means `default-backend`. |
+| `ilan tap-message` | Edit the message `ilan tap` sends, in your editor. It is stored on the connected server; saving it empty restores the default. |
+| `ilan tap-message restore` | Restore the default tap message. |
 | `ilan update` | Pull the latest ilan-tools and reinstall. |
 
 ## Configuration
@@ -187,6 +189,7 @@ Settings live in `~/.config/ilan/config.json`. Most are **server-side** and appl
 | `time-zone` | `US/Pacific` | Time zone for timestamps. Friendly aliases such as `tokyo` or `london` work. |
 | `editor` | `emacs` | Editor used by `ilan log`, `ilan notes -e`, and `ilan reply -e`/`-u`. May include arguments, e.g. `emacs -nw`. |
 | `push-contact-for-web-app` | `mailto:ilan@example.com` | Contact address a push service may use about this server's web-app notifications. Apple accepts only a `mailto:` with a dotted host. |
+| `tap-message` | *(empty)* | Message `ilan tap` sends; empty means the built-in default. Edit it with `ilan tap-message`. |
 | `dashboard-interval` | `1` | Seconds between dashboard refreshes. |
 | `line-number` | `true` | Number the lines of `ilan tail`, so a reply can quote line 12 as `@12`, which expands to that line as a Markdown blockquote. |
 | `markdown` | `true` | Render replies as Markdown in the terminal. |

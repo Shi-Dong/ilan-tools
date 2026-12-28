@@ -31,6 +31,7 @@ from rich.cells import cell_len
 from rich.console import Console
 from rich.live import Live
 from rich.markdown import Markdown
+from rich.markup import escape
 from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
@@ -53,7 +54,6 @@ from ilan.models import (
     MIN_BOOKMARK_PREFIX,
     REASONING_LEVELS,
     REPLY_EVERY_MIN_SECONDS,
-    TAP_MESSAGE,
     TaskStatus,
     backend_effort,
     display_status,
@@ -527,7 +527,7 @@ def config_set(key: str, value: str, skip_confirmation: bool) -> None:
     if _check_error(resp):
         raise SystemExit(1)
     console.print(
-        f"[green]Set[/green] {resp['key']} = {resp['value']} [dim](server-side)[/dim]"
+        f"[green]Set[/green] {resp['key']} = {escape(str(resp['value']))} [dim](server-side)[/dim]"
     )
 
 
@@ -587,7 +587,8 @@ def _config_table(title: str, conf: dict[str, object]) -> Table:
             value = _mask_secret(value)
         engine = _config_key_engine(k)
         row_style = ENGINE_NAME_STYLE.get(engine) if engine else None
-        table.add_row(k, value, style=row_style)
+        # Text, so brackets in a free-form value are not read as markup.
+        table.add_row(k, Text(value), style=row_style)
     return table
 
 
@@ -2498,14 +2499,24 @@ def _do_canned_reply(
         task_name,
         message,
         confirmation=confirmation.format(name=task_name) if confirmation else None,
+        # Not typed against this task's last tail, so an ``@3`` is literal.
+        expand_at_refs=False,
     )
 
 
 # ── task tap ─────────────────────────────────────────────────────────
 
 
+def _fetch_tap_message(client: Client) -> str:
+    """Return the tap message in effect on the connected server."""
+    resp = client.get_canned_messages()
+    if _check_error(resp):
+        raise SystemExit(1)
+    return resp["tap"]
+
+
 def _do_tap(name: str) -> None:
-    _do_canned_reply(name, TAP_MESSAGE, "Tap")
+    _do_canned_reply(name, _fetch_tap_message(_client()), "Tap")
 
 
 @task_group.command("tap")
@@ -4098,10 +4109,15 @@ class _AgentFileSync:
             self.sync()
 
 
+def _server_location(client: Client) -> str:
+    """Say which machine a server-side edit applies to."""
+    return (f"on the server at {client.base_url}" if client.is_remote
+            else "on this machine")
+
+
 def _agent_file_location(client: Client, resp: dict) -> str:
     """Name the server file about to be edited, and where it lives."""
-    where = (f"on the server at {client.base_url}" if client.is_remote
-             else "on this machine")
+    where = _server_location(client)
     location = resp["file"]
     if resp["symlink"]:
         location += f" (a link to {resp['path']})"
@@ -4205,6 +4221,68 @@ copy is kept so nothing is lost.
 def agent(engine: str | None, yes: bool) -> None:
     """Edit the server's CLAUDE.md / AGENTS.md; ``_AGENT_HELP`` is the guide."""
     _do_agent(engine or "default", yes)
+
+
+# ── tap-message ──────────────────────────────────────────────────────
+
+def _save_tap_message(client: Client, message: str) -> None:
+    """Store *message* on the connected server; empty restores the default."""
+    if _check_error(client.set_config("tap-message", message)):
+        raise SystemExit(1)
+
+
+def _do_edit_tap_message() -> None:
+    """Edit the connected server's tap message in the configured editor."""
+    editor = _resolve_editor()
+    if editor is None:
+        raise SystemExit(1)  # _resolve_editor said what was wrong
+    client = _client()
+    current = _fetch_tap_message(client)
+    edited = _edit_text_in_editor(
+        editor, "ilan", current,
+        kind="tap-message", abandoned="the tap message is unchanged.",
+    )
+    if edited is None:
+        raise SystemExit(1)  # _edit_text_in_editor has already said which it was
+    edited = edited.strip()
+    if edited == current:
+        console.print("[dim]Tap message unchanged.[/dim]")
+        return
+    _save_tap_message(client, edited)
+    where = _server_location(client)
+    if edited:
+        console.print(Text(f"Tap message updated {where}.", style="green"))
+        return
+    console.print(Text(
+        f"Warning: the message was empty, so the default tap message was restored {where}:",
+        style="yellow",
+    ))
+    console.print(Text(_fetch_tap_message(client)))
+
+
+@main.group("tap-message", invoke_without_command=True,
+            short_help="Edit the message that ilan tap sends.")
+@click.pass_context
+def tap_message_group(ctx: click.Context) -> None:
+    """Edit the message that ilan tap sends, in your configured editor.
+
+    The message belongs to the connected server, so it applies to every
+    client of that server and to the web app's Tap button. Saving an empty
+    message restores the default.
+    """
+    if ctx.invoked_subcommand is None:
+        _do_edit_tap_message()
+
+
+@tap_message_group.command("restore")
+def tap_message_restore() -> None:
+    """Restore the default tap message on the connected server."""
+    client = _client()
+    _save_tap_message(client, "")
+    console.print(Text(
+        f"Default tap message restored {_server_location(client)}:", style="green",
+    ))
+    console.print(Text(_fetch_tap_message(client)))
 
 
 # ── clean ────────────────────────────────────────────────────────────

@@ -180,6 +180,10 @@ class Client:
     def set_config(self, key: str, value) -> dict:
         return self.post("/config/set", {"key": key, "value": value})
 
+    def get_canned_messages(self) -> dict:
+        """The messages ``tap`` and ``cancel`` send, as this server has them."""
+        return self.get("/canned-messages")
+
     def get_agent_file(self, engine: str) -> dict:
         return self.get(f"/agent-file/{engine}")
     def set_agent_file(self, engine: str, content: str, base_sha256: str) -> dict:
