@@ -140,6 +140,11 @@ def get_workdir() -> Path:
     return Path(str(load()["workdir"])).expanduser()
 
 
+# The reply route refuses anything shorter (after trimming), so a shorter tap
+# message would break every tap.
+MIN_TAP_MESSAGE_LENGTH = 3
+
+
 def tap_message() -> str:
     """The message a tap sends: the configured one, or the built-in default."""
     return str(load()["tap-message"]).strip() or TAP_MESSAGE

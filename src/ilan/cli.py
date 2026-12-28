@@ -4248,13 +4248,16 @@ def _do_edit_tap_message() -> None:
     if edited == current:
         console.print("[dim]Tap message unchanged.[/dim]")
         return
-    _save_tap_message(client, edited)
+    rejected = len(edited) < cfg.MIN_TAP_MESSAGE_LENGTH
+    _save_tap_message(client, "" if rejected else edited)
     where = _server_location(client)
-    if edited:
+    if not rejected:
         console.print(Text(f"Tap message updated {where}.", style="green"))
         return
+    reason = (f"shorter than {cfg.MIN_TAP_MESSAGE_LENGTH} characters" if edited
+              else "empty")
     console.print(Text(
-        f"Warning: the message was empty, so the default tap message was restored {where}:",
+        f"Warning: the message was {reason}, so the default tap message was restored {where}:",
         style="yellow",
     ))
     console.print(Text(_fetch_tap_message(client)))
@@ -4267,8 +4270,9 @@ def tap_message_group(ctx: click.Context) -> None:
     """Edit the message that ilan tap sends, in your configured editor.
 
     The message belongs to the connected server, so it applies to every
-    client of that server and to the web app's Tap button. Saving an empty
-    message restores the default.
+    client of that server and to the web app's Tap button. Saving a message
+    that is empty, only whitespace, or shorter than 3 characters restores the
+    default.
     """
     if ctx.invoked_subcommand is None:
         _do_edit_tap_message()

@@ -58,23 +58,22 @@ def test_edit_is_prefilled_and_changes_what_tap_sends(client: Client, tmp_path: 
     assert _edit(tmp_path, "assert p.read_text() == 'line @1\\n[b]two'").exit_code == 0
 
 
-@pytest.mark.parametrize("text", ["", " \n\n"])
-def test_empty_save_restores_the_default_with_a_warning(
-    client: Client, tmp_path: Path, text: str,
+@pytest.mark.parametrize(("text", "reason"), [
+    ("", "empty"), (" \n\t\n", "empty"), ("hi", "shorter than 3"), ("  h \n\n", "shorter than 3"),
+])
+def test_rejected_save_restores_the_default_with_a_warning(
+    client: Client, tmp_path: Path, text: str, reason: str,
 ) -> None:
     client.set_config("tap-message", "custom")
     result = _edit(tmp_path, f"p.write_text({text!r})")
     assert result.exit_code == 0, result.output
-    assert "Warning" in result.output and "default" in result.output
+    assert f"Warning: the message was {reason}" in result.output
     assert _tap(client) == TAP_MESSAGE
 
 
-@pytest.mark.parametrize("body", ["p.write_text('')\nsys.exit(1)", "p.write_text('hi')"])
-def test_abandoned_or_too_short_edit_changes_nothing(
-    client: Client, tmp_path: Path, body: str,
-) -> None:
+def test_abandoned_edit_changes_nothing(client: Client, tmp_path: Path) -> None:
     client.set_config("tap-message", "custom")
-    assert _edit(tmp_path, body).exit_code == 1
+    assert _edit(tmp_path, "p.write_text('')\nsys.exit(1)").exit_code == 1
     assert _tap(client) == "custom"
 
 
@@ -97,8 +96,11 @@ def test_default_text_is_stored_as_unset(client: Client) -> None:
     assert cfg.load()["tap-message"] == ""
 
 
-def test_non_text_is_refused(client: Client) -> None:
-    assert "error" in client.set_config("tap-message", 5)
+@pytest.mark.parametrize("value", [5, "hi"])
+def test_server_refuses_unusable_values(client: Client, value: object) -> None:
+    client.set_config("tap-message", "custom")
+    assert "error" in client.set_config("tap-message", value)
+    assert _tap(client) == "custom"
 
 
 def test_config_commands_print_brackets_literally(client: Client) -> None:

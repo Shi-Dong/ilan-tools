@@ -631,12 +631,11 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                     self._json({"error": "The tap message must be text."}, 400)
                     return
                 value = value.strip()
-                # The reply route refuses anything shorter, so saving it would
-                # break every tap.
-                if 0 < len(value) < 3:
+                if 0 < len(value) < cfg.MIN_TAP_MESSAGE_LENGTH:
                     self._json(
-                        {"error": "The tap message must be at least 3 characters "
-                                  "after trimming whitespace."},
+                        {"error": "The tap message must be at least "
+                                  f"{cfg.MIN_TAP_MESSAGE_LENGTH} characters after "
+                                  "trimming whitespace."},
                         400,
                     )
                     return
