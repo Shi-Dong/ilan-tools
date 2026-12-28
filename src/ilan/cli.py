@@ -559,8 +559,7 @@ def config_show() -> None:
     console.print(_config_table("Client-side configuration", client_conf))
     console.print()
     console.print(
-        "[dim]The message that ilan tap sends is not listed here. "
-        "Edit it with [bold]ilan tap-message[/bold].[/dim]"
+        "[dim]You can edit the message `ilan tap` sends via `ilan tap-message`.[/dim]"
     )
 
 

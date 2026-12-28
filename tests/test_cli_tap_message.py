@@ -113,4 +113,4 @@ def test_tap_message_is_not_a_config_key(client: Client) -> None:
 def test_config_show_points_to_the_command(client: Client) -> None:
     result = CliRunner().invoke(main, ["config", "show"])
     assert result.exit_code == 0, result.output
-    assert "Edit it with ilan tap-message." in " ".join(result.output.split())
+    assert "You can edit the message `ilan tap` sends via `ilan tap-message`." in " ".join(result.output.split())
